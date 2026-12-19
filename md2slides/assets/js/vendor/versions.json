@@ -1,0 +1,7 @@
+{
+  "katex": "0.19.1",
+  "mermaid": "12.3.0",
+  "@highlightjs/cdn-assets": "11.9.0",
+  "html2canvas": "1.4.1",
+  "jspdf": "4.2.1"
+}

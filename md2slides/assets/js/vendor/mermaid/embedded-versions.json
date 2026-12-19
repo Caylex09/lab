@@ -1,0 +1,9 @@
+{
+  "mermaidVersion": "12.3.0",
+  "distributionPath": "mermaid/dist/mermaid.min.js",
+  "upstreamSha256": "336df803d87a38b70a01e736e666c8f7601d2ce42f5e47c8fafe5d721074b9a3",
+  "identifiedEmbeddedVersions": {
+    "dompurify": "3.4.17",
+    "katex": "0.18.11"
+  }
+}

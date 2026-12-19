@@ -14,6 +14,37 @@ for (const file of ['vendor/markdown-it.min.js', 'math-plugin.js', 'markdown-ren
 const native = browser.markdownit({ html: false, linkify: false, breaks: false });
 const render = source => browser.md2slidesMarkdown.render(source);
 
+test('only parsed math tokens carry renderer markers', () => {
+  const literal = String.raw`\$escaped\$ and &#36;entity&#36; and &dollar;named&dollar; and ` + '`$code$`';
+  const html = render(literal + '\n\n$x$ and \\(y\\) and \\[z\\]');
+  assert.equal((html.match(/class="math-inline"/g) || []).length, 2);
+  assert.equal((html.match(/class="math-display"/g) || []).length, 1);
+  assert.ok(html.includes('$escaped$ and $entity$ and $named$ and <code>$code$</code>'), html);
+  assert.ok(html.includes('<span class="math-inline">$x$</span>'), html);
+  assert.ok(html.includes('<span class="math-display">\\[z\\]</span>'), html);
+});
+
+test('math token markup escapes TeX without creating user HTML or image math nodes', () => {
+  const html = render('$<img src=x onerror=alert(1)>$\n\n![formula $x$](/image.png)');
+  assert.ok(html.includes('<span class="math-inline">$&lt;img src=x onerror=alert(1)&gt;$</span>'), html);
+  assert.ok(html.includes('data-image-alt="formula $x$"'), html);
+  assert.ok(html.includes('data-blocked-image-src="https://slides.test/image.png"'), html);
+  assert.equal((html.match(/class="math-inline"/g) || []).length, 1);
+  assert.equal((html.match(/<img /g) || []).length, 0);
+  assert.equal((html.match(/class="blocked-image"/g) || []).length, 1);
+});
+
+test('network images keep normalized inert addresses while embedded raster data remains an image', () => {
+  const html = render('![relative](./image.png "kept title") ![remote](https://example.com/image.png)');
+  assert.ok(html.includes('data-blocked-image-src="https://slides.test/image.png"'), html);
+  assert.ok(html.includes('data-image-alt="relative" title="kept title"'), html);
+  assert.ok(html.includes('data-blocked-image-src="https://example.com/image.png"'), html);
+  assert.ok(!html.includes('<img '), html);
+  const data = render('![embedded](data:image/png;base64,aGVsbG8=)');
+  assert.ok(data.includes('<img src="data:image/png;base64,aGVsbG8=" alt="embedded">'), data);
+  assert.ok(!data.includes('blocked-image'), data);
+});
+
 test('numeric entities retain their Unicode text outside tables', () => {
   for (const point of [0xE000, 0xE021, 0xE022, 0xE023, 0xE030]) {
     for (const entity of [`&#${point};`, `&#x${point.toString(16)};`, `&#X${point.toString(16).toUpperCase()};`]) {
@@ -80,7 +111,7 @@ test('entity text survives image alt, link title and list boundaries', () => {
     '',
     '- &#xE000;'
   ].join('\n'));
-  assert.ok(html.includes('alt="\uE000\uE022"'), html);
+  assert.ok(html.includes('data-image-alt="\uE000\uE022"'), html);
   assert.ok(html.includes('title="\uE023"'), html);
   assert.ok(html.includes('title="\uE022\uE023"'), html);
   assert.ok(html.includes('<li>\uE000</li>'), html);
@@ -149,7 +180,7 @@ test('table pipe protection preserves shortcut and collapsed reference identity'
         const source = ['| a | b |', '| --- | --- |', '| ' + image + '[' + label + ']' + suffix + ' | last |', '', '[' + label + ']: /dest "title"'].join('\n');
         const html = render(source);
         assert.equal((html.match(/<td>/g) || []).length, 2, source);
-        assert.ok(html.includes(image ? 'src="/dest"' : 'href="/dest"'), source + '\n' + html);
+        assert.ok(html.includes(image ? 'data-blocked-image-src="https://slides.test/dest"' : 'href="/dest"'), source + '\n' + html);
         assert.ok(html.includes('title="title"'), source + '\n' + html);
       }
     }
@@ -226,10 +257,10 @@ test('full reference labels keep code and escaped pipes inside their table cell'
         const source = ['| value | final |', '| --- | --- |', '| ' + image + '[' + visible + '][' + label + '] | yes |', '', '[' + label + ']: /dest "title"'].join('\n');
         const html = render(source);
         assert.equal((html.match(/<td>/g) || []).length, 2, source + '\n' + html);
-        assert.ok(html.includes(image ? 'src="/dest"' : 'href="/dest"'), source + '\n' + html);
+        assert.ok(html.includes(image ? 'data-blocked-image-src="https://slides.test/dest"' : 'href="/dest"'), source + '\n' + html);
         assert.ok(html.includes('title="title"'), html);
         assert.ok(html.includes('<td>yes</td>'), html);
-        if (image) assert.ok(html.includes('alt="' + visible.replace(/`/g, '') + '"'), html);
+        if (image) assert.ok(html.includes('data-image-alt="' + visible.replace(/`/g, '') + '"'), html);
       }
     }
   }
@@ -242,7 +273,7 @@ test('protected explicit references discover table headers and keep native norma
       const html = render(quote ? source.split('\n').map(line => quote + line).join('\n') : source);
       assert.equal((html.match(/<th>/g) || []).length, 2, html);
       assert.equal((html.match(/<td>/g) || []).length, 2, html);
-      assert.ok(html.includes(image ? 'src="/dest"' : 'href="/dest"'), html);
+      assert.ok(html.includes(image ? 'data-blocked-image-src="https://slides.test/dest"' : 'href="/dest"'), html);
       if (quote) assert.ok(html.includes('<blockquote>'), html);
     }
   }
@@ -251,7 +282,7 @@ test('protected explicit references discover table headers and keep native norma
 test('reference-label protection retains URL opacity, undefined references and URL safety', () => {
   const inline = render('| A | B |\n| --- | --- |\n| [text](./a\\|b "title \\| pipe") ![alt](./a\\|b.png "image \\| pipe") | yes |');
   assert.ok(inline.includes('href="./a%7Cb"'), inline);
-  assert.ok(inline.includes('src="./a%7Cb.png"'), inline);
+  assert.ok(inline.includes('data-blocked-image-src="https://slides.test/a%7Cb.png"'), inline);
   assert.ok(inline.includes('title="title | pipe"'), inline);
   assert.ok(inline.includes('title="image | pipe"'), inline);
   assert.ok(inline.includes('<td>yes</td>'), inline);
@@ -263,7 +294,7 @@ test('reference-label protection retains URL opacity, undefined references and U
 
   for (const image of ['', '!']) {
     const unsafe = render('| A | B |\n| --- | --- |\n| ' + image + '[text][a `x|y`] | yes |\n\n[a `x|y`]: javascript:alert(1)');
-    assert.ok(!unsafe.includes('<a ') && !unsafe.includes('<img '), unsafe);
+    assert.ok(!unsafe.includes('<a ') && !unsafe.includes('<img ') && !unsafe.includes('data-blocked-image-src'), unsafe);
     assert.ok(unsafe.includes('<td>yes</td>'), unsafe);
   }
 });

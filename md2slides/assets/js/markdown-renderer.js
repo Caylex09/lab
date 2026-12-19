@@ -23,14 +23,14 @@
             );
         } catch { return false; }
     };
-    const safeImage = value => {
-        if (!value || /[\u0000-\u001f\u007f]/.test(value)) return false;
-        if (/^data:image\/(?:png|jpeg|gif|webp);base64,[a-z0-9+/=\s]+$/i.test(value)) return true;
-        if (/^data:/i.test(value)) return false;
-        if (/^(?:\/|\.\/|\.\.\/)/.test(value)) return true;
+    const imageAddress = value => {
+        if (!value || /[\u0000-\u001f\u007f]/.test(value)) return null;
+        if (/^data:image\/(?:png|jpeg|gif|webp);base64,[a-z0-9+/=\s]+$/i.test(value)) return value;
+        if (/^data:/i.test(value)) return null;
         try {
-            return ['http:', 'https:'].includes(new URL(value, window.location.origin).protocol);
-        } catch { return false; }
+            const url = new URL(value, window.location.href || window.location.origin + '/');
+            return ['http:', 'https:'].includes(url.protocol) ? url.href : null;
+        } catch { return null; }
     };
     const originalLinkOpen = md.renderer.rules.link_open ||
         ((tokens, idx, options, env, self) => self.renderToken(tokens, idx, options));
@@ -64,8 +64,21 @@
             return child;
         });
         try {
-            if (!safeImage(token.attrGet('src')))
+            const address = imageAddress(token.attrGet('src'));
+            if (!address)
                 return escape(self.renderInlineAsText(token.children, options, env));
+            if (!/^data:/i.test(address)) {
+                const alt = self.renderInlineAsText(token.children, options, env);
+                const title = token.attrGet('title');
+                // A detached <img src> can already make a request. Keep every
+                // network address inert, including relative/same-origin URLs
+                // that could redirect elsewhere. The app activates only the
+                // exact addresses explicitly approved for this document.
+                return '<span class="blocked-image" role="img" aria-label="' + escape(alt || 'Blocked image') +
+                    '" data-blocked-image-src="' + escape(address) + '" data-image-alt="' + escape(alt) + '"' +
+                    (title ? ' title="' + escape(title) + '"' : '') + '>Image blocked' +
+                    (alt ? ': ' + escape(alt) : '') + '</span>';
+            }
             return originalImage(tokens, idx, options, env, self);
         } finally {
             token.children = originalChildren;
@@ -103,7 +116,11 @@
     // All TeX delimiter handling belongs to this markdown-it extension.
     // Other Markdown syntax, table normalization and slide controls stay here.
     md.use(window.md2slidesMathPlugin, {
-        renderInlineMath: content => escape(restoreMathPipes(content))
+        // Only these token-owned nodes may be passed to KaTeX. Ordinary text
+        // (including escaped dollars/entities) must never be scanned again.
+        renderInlineMath: content => '<span class="' +
+            (content.startsWith('\\[') ? 'math-display' : 'math-inline') + '">' +
+            escape(restoreMathPipes(content)) + '</span>'
     });
 
     // Parsing inline control sequences as tokens excludes fenced and inline code.

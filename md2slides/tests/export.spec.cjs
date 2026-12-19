@@ -1,3 +1,4 @@
+const { isStubbedDependency } = require('./dependency-route.cjs');
 const { test, expect } = require('@playwright/test');
 
 test.beforeEach(async ({ page }) => {
@@ -38,7 +39,7 @@ test.beforeEach(async ({ page }) => {
     };
   });
   await page.route('**/*', route => {
-    if (new URL(route.request().url()).hostname !== '127.0.0.1') {
+    if (isStubbedDependency(route.request().url())) {
       return route.fulfill({ status: 200, body: '', headers: { 'access-control-allow-origin': '*' } });
     }
     return route.continue();
@@ -54,8 +55,9 @@ for (const type of ['raster', 'print']) {
       await route.fulfill({ contentType: 'image/png', body: tinyPng });
     });
     await page.locator('#paginationMode').selectOption('manual');
-    await page.locator('#markdownInput').fill('# Existing');
+    await page.locator('#markdownInput').fill('# Existing\n\n![slow](/pending-edit.png)');
     await expect(page.locator('#currentSlide h1')).toHaveText('Existing');
+    await page.locator('#loadDocumentImages').click();
 
     // Dispatch both actions in the same task so export always starts before
     // the 180 ms editor debounce. The slow image lets that callback run mid-export.
@@ -106,6 +108,7 @@ test('print export waits for images to load', async ({ page }) => {
   });
   await page.locator('#paginationMode').selectOption('manual');
   await page.locator('#markdownInput').fill('![image](/slow.png)');
+  await page.locator('#loadDocumentImages').click();
   await expect(page.locator('#currentSlide img')).toHaveCount(1);
   await page.locator('#exportPdfPrint').click();
   await expect.poll(() => page.evaluate(() => !!window.__printed)).toBe(true);
@@ -147,6 +150,7 @@ test('raster export rejects missing images instead of saving a broken PDF', asyn
   await page.route('**/broken-export.png', route => route.abort('failed'));
   await page.locator('#paginationMode').selectOption('manual');
   await page.locator('#markdownInput').fill('![broken](/broken-export.png)');
+  await page.locator('#loadDocumentImages').click();
   await expect(page.locator('#currentSlide img')).toHaveCount(1);
   await page.evaluate(() => { document.body.style.overflow = 'scroll'; });
   await page.locator('#exportPdfImg').click();
@@ -160,6 +164,7 @@ test('print export rejects missing images instead of showing the print dialog', 
   await page.route('**/broken-print.png', route => route.abort('failed'));
   await page.locator('#paginationMode').selectOption('manual');
   await page.locator('#markdownInput').fill('![broken](/broken-print.png)');
+  await page.locator('#loadDocumentImages').click();
   await expect(page.locator('#currentSlide img')).toHaveCount(1);
   await page.locator('#exportPdfPrint').click();
   await expect(page.getByRole('alert')).toContainText('PDF image failed to load');
@@ -172,6 +177,7 @@ test('image PDF export times out on a permanently pending asset', async ({ page 
   await page.route('**/stalled-export.png', () => new Promise(() => {}));
   await page.locator('#paginationMode').selectOption('manual');
   await page.locator('#markdownInput').fill('![stalled](/stalled-export.png)');
+  await page.locator('#loadDocumentImages').click();
   await expect(page.locator('#currentSlide img')).toHaveCount(1);
   await page.locator('#exportPdfImg').click();
   await expect(page.getByRole('alert')).toContainText('PDF export timed out', { timeout: 20000 });

@@ -1,3 +1,4 @@
+const { isStubbedDependency } = require('./dependency-route.cjs');
 const { test, expect } = require('@playwright/test');
 
 const mermaidSource = ['```mermaid', 'flowchart LR', 'A --> B', '```'].join('\n');
@@ -34,7 +35,7 @@ async function preparePage(page, failure) {
   });
   await page.route('**/*', route => {
     const url = new URL(route.request().url());
-    if (url.hostname === '127.0.0.1') return route.continue();
+    if (!isStubbedDependency(url.href)) return route.continue();
     if (url.pathname.endsWith('/mermaid.min.js')) {
       requestCount += 1;
       // The head script fails first; application retries must use the real loader.
@@ -188,16 +189,16 @@ for (const [type, selector] of [['raster', '#exportPdfImg'], ['print', '#exportP
     await expectNoOutput(page);
 
     await page.evaluate(() => {
-      window.__diagramCallbacks[0]('<svg><text>late old diagram</text></svg>');
+      window.__diagramCallbacks[0]('<svg xmlns="http://www.w3.org/2000/svg"><text>late old diagram</text></svg>');
     });
     await page.clock.runFor(50);
     await expectNoOutput(page);
     await expect(page.locator('#currentSlide')).not.toContainText('late old diagram');
 
     await page.evaluate(() => {
-      window.mermaid.render = (_id, _code, callback) => callback('<svg><text>new diagram</text></svg>');
+      window.mermaid.render = (_id, _code, callback) => callback('<svg xmlns="http://www.w3.org/2000/svg"><text>new diagram</text></svg>');
       // Complete any preview job started by export cleanup before retrying.
-      window.__diagramCallbacks.slice(1).forEach(callback => callback('<svg><text>preview</text></svg>'));
+      window.__diagramCallbacks.slice(1).forEach(callback => callback('<svg xmlns="http://www.w3.org/2000/svg"><text>preview</text></svg>'));
     });
     await page.clock.runFor(50);
     await page.locator(selector).click();

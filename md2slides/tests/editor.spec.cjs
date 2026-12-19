@@ -1,3 +1,4 @@
+const { isStubbedDependency } = require('./dependency-route.cjs');
 const { test, expect } = require('@playwright/test');
 
 test.beforeEach(async ({ page }) => {
@@ -11,7 +12,7 @@ test.beforeEach(async ({ page }) => {
     };
   });
   await page.route('**/*', route => {
-    if (new URL(route.request().url()).hostname !== '127.0.0.1') {
+    if (isStubbedDependency(route.request().url())) {
       return route.fulfill({ status: 200, body: '', headers: { 'access-control-allow-origin': '*' } });
     }
     return route.continue();
@@ -62,8 +63,11 @@ test('image-only paragraphs take a progressive step', async ({ page }) => {
   await page.locator('#slideInput').fill('1');
   await page.locator('#slideInput').blur();
   await expect(page.locator('#currentSlide img')).toHaveCount(0);
+  await expect(page.locator('#currentSlide .blocked-image')).toHaveCount(0);
   await page.locator('#nextBtn').evaluate(el => el.click());
-  await expect(page.locator('#currentSlide img')).toHaveCount(1);
+  await expect(page.locator('#currentSlide img')).toHaveCount(0);
+  await expect(page.locator('#currentSlide .blocked-image')).toHaveAttribute('data-blocked-image-src', new URL('/missing.png', page.url()).href);
+  await expect(page.locator('#currentSlide .blocked-image')).toHaveAttribute('data-image-alt', 'image');
 });
 
 test('saving an empty markdown document persists after reload', async ({ page }) => {
@@ -106,7 +110,7 @@ test('quota failures report manual and automatic save failures and recover after
     window.__denyStorageWrites = true;
     window.__draftWriteAttempts = 0;
     Storage.prototype.setItem = function (key, value) {
-      if (key === 'm2s-markdown-content') window.__draftWriteAttempts++;
+      if (key === 'm2s-markdown-content' || key.startsWith('m2s-draft-recovery:')) window.__draftWriteAttempts++;
       if (window.__denyStorageWrites) throw new DOMException('Storage quota exceeded', 'QuotaExceededError');
       return originalSetItem.call(this, key, value);
     };
@@ -189,5 +193,9 @@ test('an unreadable saved draft is protected until an explicit successful Save',
   expect(await page.evaluate(() => window.__readStoredDraft())).toBe('# Later automatic save');
   await page.locator('#markdownInput').fill('# Later unload save');
   await page.evaluate(() => window.dispatchEvent(new Event('beforeunload')));
-  expect(await page.evaluate(() => window.__readStoredDraft())).toBe('# Later unload save');
+  // Closing tabs retain their own edits without overwriting the shared draft.
+  expect(await page.evaluate(() => window.__readStoredDraft())).toBe('# Later automatic save');
+  expect(await page.evaluate(() => Object.keys(localStorage)
+    .filter(key => key.startsWith('m2s-draft-recovery:'))
+    .map(key => JSON.parse(localStorage.getItem(key)).content))).toContain('# Later unload save');
 });

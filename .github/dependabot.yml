@@ -1,0 +1,15 @@
+version: 2
+updates:
+  # GitHub requires "/" to discover .github/workflows. Its only workflow is
+  # currently md2slides.yml; revisit the scope when adding another workflow.
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "monthly"
+    allow:
+      - dependency-name: "actions/checkout"
+      - dependency-name: "actions/setup-node"
+      - dependency-name: "actions/upload-artifact"
+    exclude-paths:
+      - "action.yml"
+      - "action.yaml"

@@ -130,7 +130,10 @@ test('nested math-like link labels have bounded work in the plugin and adapter',
   const plugin = vm.runInContext('withMath.render(source)', browser, { timeout: 2000 });
   const adapter = vm.runInContext('md2slidesMarkdown.render(source)', browser, { timeout: 2000 });
   assert.equal(plugin, expected);
-  assert.equal(adapter.replaceAll(' target="_blank" rel="noopener"', ''), expected);
+  // The adapter marks only parsed math tokens for the KaTeX pass. Those
+  // wrappers do not alter the source text or upstream link boundaries.
+  assert.equal(adapter.replaceAll(' target="_blank" rel="noopener"', '')
+    .replace(/<span class="math-(?:inline|display)">([\s\S]*?)<\/span>/g, '$1'), expected);
 });
 
 test('thousands of math suffixes return without growing the parser stack', () => {
@@ -149,7 +152,7 @@ test('bounded probes retain native links, images and opaque formula semantics', 
     [String.raw`[label $\left(0,1\right](x)$](/outer)`, '<a href="/outer"', String.raw`$\left(0,1\right](x)$`],
     ['[label $x][ref]$](/outer)', '<a href="/outer"', '$x][ref]$'],
     ['[price $[0,1)][ref] then $x$\n\n[ref]: /ref', '<a href="/ref"', '$x$'],
-    ['![formula $x$ and `code`](/image.png)', '<img src="/image.png"', 'alt="formula $x$ and code"'],
+    ['![formula $x$ and `code`](/image.png)', 'data-blocked-image-src="https://slides.test/image.png"', 'data-image-alt="formula $x$ and code"'],
   ];
   for (const [source, ...needles] of fixtures) {
     const html = render(source);
@@ -161,7 +164,7 @@ test('probe caches remain separate from actual inline parsing and other ranges',
   // A probe ends inside the candidate formula, before the enclosing label.
   // Sharing the real parser's skip cache changes these code-span boundaries.
   const source = '[ `$x$`\\()\na$[$`](/outer)';
-  assert.equal(render(source), '<p><a href="/outer" target="_blank" rel="noopener"> `$x$`()\na$[$`</a></p>\n');
+  assert.equal(render(source), '<p><a href="/outer" target="_blank" rel="noopener"> `<span class="math-inline">$x$</span>`()\na<span class="math-inline">$[$</span>`</a></p>\n');
   assert.equal(render('`$x$` then [docs](/docs)'), '<p><code>$x$</code> then <a href="/docs" target="_blank" rel="noopener">docs</a></p>\n');
 });
 
@@ -235,8 +238,8 @@ test('table code probes preserve run widths, escapes and nested label ranges', (
     ['``a ` | b``', '<code>a ` | b</code>'],
     ['\\``a|b`', '`<code>a|b</code>'],
     ['[label `a|b`](/docs)', '<code>a|b</code></a>'],
-    ['![caption ``a|b``](/image.png)', 'alt="caption a|b"'],
-    ['[![nested `a|b`](/image.png)](/docs)', 'alt="nested a|b"'],
+    ['![caption ``a|b``](/image.png)', 'data-image-alt="caption a|b"'],
+    ['[![nested `a|b`](/image.png)](/docs)', 'data-image-alt="nested a|b"'],
   ];
   for (const [cell, expected] of cells) {
     const html = render('| A | B |\n|---|---|\n| ' + cell + ' | tail |');

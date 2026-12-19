@@ -41,6 +41,20 @@
     font-size: 1.05em;
 }
 
+.math-error {
+    color: #b91c1c;
+    text-decoration: underline wavy;
+    text-underline-offset: 3px;
+}
+
+.math-error::before {
+    content: '⚠ ';
+}
+
+[data-theme="dark"] .math-error {
+    color: #fca5a5;
+}
+
 .katex-display {
     margin: 0 !important;
     overflow: auto hidden;
@@ -128,6 +142,57 @@ body {
     border: 1px solid var(--outline);
     padding: 8px 10px;
     border-radius: 10px;
+}
+
+.image-privacy {
+    margin: 0 0 12px;
+    padding: 12px;
+    border: 1px solid var(--outline);
+    border-radius: 8px;
+    background: var(--surface);
+    font-size: 13px;
+}
+
+.image-privacy[hidden] {
+    display: none;
+}
+
+.image-privacy p {
+    margin: 0 0 8px;
+}
+
+.image-privacy-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: start;
+    gap: 8px;
+}
+
+.image-privacy details {
+    flex: 1 1 160px;
+    padding: 8px 0;
+}
+
+.image-privacy summary {
+    cursor: pointer;
+}
+
+.image-privacy ul {
+    margin: 8px 0 0;
+    padding-left: 20px;
+    max-height: 120px;
+    overflow: auto;
+    overflow-wrap: anywhere;
+}
+
+.slide .blocked-image {
+    display: inline-block;
+    padding: 8px 12px;
+    border: 1px dashed var(--muted);
+    border-radius: 6px;
+    color: var(--muted);
+    font-size: 0.8em;
+    overflow-wrap: anywhere;
 }
 
 select.control-input,
@@ -267,11 +332,14 @@ textarea#markdownInput {
 .preview-pane .pane-body {
     position: relative;
     padding: 12px;
+    display: flex;
+    flex-direction: column;
 }
 
 .preview-container {
     position: relative;
-    height: calc(100% - 44px);
+    flex: 1;
+    min-height: 320px;
     background: var(--surface);
     border: 1px solid var(--outline);
     border-radius: 12px;
@@ -854,7 +922,7 @@ textarea#markdownInput {
     }
 
     .preview-container {
-        height: 65vh;
+        flex: 0 0 65vh;
     }
 }
 
