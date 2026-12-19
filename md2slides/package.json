@@ -2,11 +2,25 @@
   "name": "md2slides-smoke-tests",
   "private": true,
   "scripts": {
-    "test": "npm run check:syntax && npm run test:parser && playwright test",
+    "test": "npm run check:syntax && npm run test:parser && npm run test:security && npm run test:server && playwright test",
     "test:parser": "node --test tests/parser-invariants.cjs tests/math-performance.cjs",
-    "check:syntax": "node --check assets/js/math-plugin.js && node --check assets/js/markdown-renderer.js && node --check assets/js/index.js"
+    "check:syntax": "node --check assets/js/math-plugin.js && node --check assets/js/markdown-renderer.js && node --check assets/js/index.js && node --check tests/server.mjs",
+    "vendor": "node scripts/vendor.mjs",
+    "start": "node tests/server.mjs",
+    "test:integration": "playwright test tests/integration.spec.cjs",
+    "test:security": "node --test tests/dependency-security.cjs",
+    "test:server": "node --test tests/server-security.cjs",
+    "audit:dependencies": "npm audit --audit-level=moderate"
   },
   "devDependencies": {
-    "@playwright/test": "^1.55.0"
+    "@playwright/test": "1.58.2",
+    "pdfjs-dist": "4.10.38"
+  },
+  "dependencies": {
+    "@highlightjs/cdn-assets": "11.9.0",
+    "html2canvas": "1.4.1",
+    "jspdf": "4.2.1",
+    "katex": "0.19.1",
+    "mermaid": "12.3.0"
   }
 }

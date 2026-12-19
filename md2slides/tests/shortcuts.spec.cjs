@@ -1,3 +1,4 @@
+const { isStubbedDependency } = require('./dependency-route.cjs');
 const { test, expect } = require('@playwright/test');
 
 test.beforeEach(async ({ page }) => {
@@ -5,7 +6,7 @@ test.beforeEach(async ({ page }) => {
     localStorage.setItem('m2s-markdown-content', '# First\n---\n# Second');
   });
   await page.route('**/*', route => {
-    if (new URL(route.request().url()).hostname !== '127.0.0.1') {
+    if (isStubbedDependency(route.request().url())) {
       return route.fulfill({ status: 200, body: '' });
     }
     return route.continue();

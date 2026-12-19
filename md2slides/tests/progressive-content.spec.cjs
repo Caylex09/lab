@@ -1,3 +1,4 @@
+const { isStubbedDependency } = require('./dependency-route.cjs');
 const { test, expect } = require('@playwright/test');
 
 const fence = '`'.repeat(3);
@@ -40,7 +41,7 @@ test.beforeEach(async ({ page }) => {
   });
   await page.route('**/*', route => {
     const url = new URL(route.request().url());
-    if (url.hostname !== '127.0.0.1') {
+    if (isStubbedDependency(url.href)) {
       return route.fulfill({ status: 200, body: '', headers: { 'access-control-allow-origin': '*' } });
     }
     if (url.pathname === '/tiny.png') return route.fulfill({ contentType: 'image/png', body: tinyPng });
@@ -137,11 +138,13 @@ test('an image-only table row has its own progressive step', async ({ page }) =>
   await expect(page.locator('#currentSlide h1')).toHaveText('Intro');
   await expect(page.locator('#currentSlide tbody tr')).toHaveCount(0);
   await expect(page.locator('#currentSlide img')).toHaveCount(0);
+  await expect(page.locator('#currentSlide .blocked-image')).toHaveCount(0);
   await nextPage(page);
   await expect(page.locator('#slideInput')).toHaveValue('2');
   await expect(page.locator('#currentSlide tbody tr')).toHaveCount(1);
-  await expect(page.locator('#currentSlide tbody td img')).toHaveAttribute('src', '/tiny.png');
-  await expect(page.locator('#currentSlide tbody td img')).toHaveAttribute('alt', 'x');
+  await expect(page.locator('#currentSlide tbody td img')).toHaveCount(0);
+  await expect(page.locator('#currentSlide tbody td .blocked-image')).toHaveAttribute('data-blocked-image-src', new URL('/tiny.png', page.url()).href);
+  await expect(page.locator('#currentSlide tbody td .blocked-image')).toHaveAttribute('data-image-alt', 'x');
 });
 
 for (const [language, body] of [['js', 'example'], ['mermaid', 'flowchart LR\nA --> B']]) {

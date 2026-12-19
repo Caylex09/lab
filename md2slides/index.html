@@ -32,17 +32,14 @@ SOFTWARE.
   <meta name="description"
     content="Convert Markdown (--- as slide breaks) into a presentation deck with live preview, fullscreen, keyboard navigation, and theme toggle." />
   <link rel="stylesheet" href="assets/css/style.css">
-  <!-- 使用 Cloudflare CDN 镜像，提高中国境内访问稳定性 -->
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css"
-    crossorigin="anonymous">
-  <!-- 添加 Highlight.js CSS 和 JS -->
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github.min.css"
+  <!-- Pinned local dependencies; this page does not need a CDN connection. -->
+  <link rel="stylesheet" href="assets/js/vendor/katex/katex.min.css">
+  <link rel="stylesheet" href="assets/js/vendor/highlight/styles/github.min.css"
     id="highlightLightTheme">
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css"
+  <link rel="stylesheet" href="assets/js/vendor/highlight/styles/github-dark.min.css"
     id="highlightDarkTheme" disabled>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
-  <!-- 使用 mermaid 9.x 更稳，避免 createElementNS 报错 - 使用 Cloudflare CDN 镜像 -->
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/mermaid/9.4.3/mermaid.min.js"></script>
+  <script src="assets/js/vendor/highlight/highlight.min.js"></script>
+  <script src="assets/js/vendor/mermaid/mermaid.min.js"></script>
   <link rel="icon" href="assets/img/favicon.ico">
 </head>
 
@@ -52,7 +49,7 @@ SOFTWARE.
       style="position: fixed; left: 16px; bottom: 16px; z-index: 10001; max-width: min(80vw, 520px); padding: 10px 14px; border: 1px solid #9a3412; border-radius: 8px; background: #fff7ed; color: #7c2d12; font-size: 14px; pointer-events: none;"></div>
     <header class="topbar">
       <div class="brand" title="Markdown to Slides">
-        <span class="logo"> <img src="assets/img/favicon.ico"></span>
+        <span class="logo"> <img src="assets/img/favicon.ico" alt=""></span>
         <span>Markdown → Slides</span>
       </div>
       <div class="controls">
@@ -71,6 +68,10 @@ SOFTWARE.
         <button id="watermarkBtn" class="control-btn" title="Set Footer Watermark">Watermark</button>
         <button id="loadSample" class="control-btn" title="Load a sample presentation">Load Sample</button>
         <button id="saveContent" class="control-btn" title="Save content to browser storage">Save</button>
+        <button id="importMarkdown" class="control-btn" title="Import a Markdown file">Import .md</button>
+        <input id="importMarkdownFile" type="file" accept=".md,.markdown,text/markdown,text/plain" hidden>
+        <button id="downloadMarkdown" class="control-btn" title="Download your Markdown source">Download .md</button>
+        <button id="restoreDraft" class="control-btn" title="Recover a backed-up draft" disabled>Recover draft</button>
         <button id="fullscreenTop" class="control-btn primary" title="Toggle fullscreen preview">Fullscreen</button>
         <button id="exportPdfImg" class="control-btn" title="Export as image-based PDF (Large)">Export PDF
           (Img)</button>
@@ -98,13 +99,24 @@ SOFTWARE.
           <div id="slideIndicator"
             style="color: var(--muted); font-size: 12px; display: flex; align-items: center; gap: 4px;">
             <span>Slide</span>
-            <input type="number" id="slideInput" min="1" value="1"
+            <input type="number" id="slideInput" aria-label="Slide number" min="1" value="1"
               style="width: 50px; padding: 2px 4px; border: 1px solid var(--outline); border-radius: 4px; background: var(--surface); color: var(--text); font-size: 12px; text-align: center;">
             <span>of</span>
             <span id="slideTotal">1</span>
           </div>
         </div>
         <div class="pane-body">
+          <div id="imagePrivacyStatus" class="image-privacy" hidden>
+            <p id="imagePrivacyMessage" role="status" aria-live="polite"></p>
+            <div class="image-privacy-actions">
+              <button id="loadDocumentImages" class="control-btn">Load images</button>
+              <button id="blockDocumentImages" class="control-btn" hidden>Block images</button>
+              <details>
+                <summary>Image addresses</summary>
+                <ul id="documentImageAddresses"></ul>
+              </details>
+            </div>
+          </div>
           <div id="preview" class="preview-container" tabindex="0" aria-label="Presentation preview">
             <div class="preview-header">
               <div class="pill" id="deckTitle">Presentation</div>
@@ -158,15 +170,10 @@ SOFTWARE.
   <script src="assets/js/vendor/markdown-it.min.js"></script>
   <script src="assets/js/math-plugin.js"></script>
   <script src="assets/js/markdown-renderer.js"></script>
+  <script src="assets/js/vendor/html2canvas/html2canvas.min.js"></script>
+  <script src="assets/js/vendor/jspdf/jspdf.umd.min.js"></script>
+  <script src="assets/js/vendor/katex/katex.min.js"></script>
   <script src="assets/js/index.js"></script>
-  <!-- html2canvas - 使用 Cloudflare CDN 镜像 -->
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
-  <!-- jsPDF umd - 使用 Cloudflare CDN 镜像 -->
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
-  <!-- katex - 使用 Cloudflare CDN 镜像，提高中国境内访问稳定性 -->
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js" crossorigin="anonymous"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/contrib/auto-render.min.js"
-    crossorigin="anonymous"></script>
 
 </body>
 

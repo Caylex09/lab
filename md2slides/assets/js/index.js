@@ -23,22 +23,30 @@
         storageStatus: $('#storageStatus'),
         exportBtnImg: $('#exportPdfImg'),
         exportBtnPrint: $('#exportPdfPrint'),
+        imagePrivacyStatus: $('#imagePrivacyStatus'),
+        imagePrivacyMessage: $('#imagePrivacyMessage'),
+        loadImages: $('#loadDocumentImages'),
+        blockImages: $('#blockDocumentImages'),
+        imageAddresses: $('#documentImageAddresses'),
         stageWrapper: document.querySelector('.stage-wrapper'),
     };
 
     const storageFailures = new Set();
+    let draftNotice = '';
     function recordStorageResult(operation, key, success) {
         const failure = operation + ':' + key;
         if (success) storageFailures.delete(failure);
         else storageFailures.add(failure);
         if (!dom.storageStatus) return;
-        dom.storageStatus.hidden = storageFailures.size === 0;
+        dom.storageStatus.hidden = storageFailures.size === 0 && !draftNotice;
         if (!storageFailures.size) {
-            dom.storageStatus.textContent = '';
-        } else if (storageFailures.has('write:m2s-markdown-content')) {
+            dom.storageStatus.textContent = draftNotice;
+        } else if (storageFailures.has('write:m2s-markdown-content') || storageFailures.has('write:m2s-draft-revision')) {
             dom.storageStatus.textContent = 'Draft could not be saved to browser storage. Copy your Markdown before closing this tab.';
         } else if (storageFailures.has('read:m2s-markdown-content')) {
             dom.storageStatus.textContent = 'Saved draft could not be read. Automatic saving is paused to protect it. Copy your Markdown or choose Save to replace the saved draft.';
+        } else if ([...storageFailures].some(failure => failure.startsWith('write:m2s-draft-recovery:'))) {
+            dom.storageStatus.textContent = 'A recovery copy could not be saved. Copy your Markdown or Download .md before closing or replacing this document.';
         } else if ([...storageFailures].some(failure => failure.startsWith('read:'))) {
             dom.storageStatus.textContent = 'Browser storage could not be read. Saved drafts or settings may be unavailable. Copy your Markdown before closing this tab.';
         } else {
@@ -128,13 +136,13 @@ $$
 
 这也是链接：<https://cyx2009.top/>
 
-这是图片：![](https://cyx2009.top/images/gravatar.png)
+这是图片：![](assets/img/favicon.ico)
 
 ---
 
 这是图片套链接：
 
-[![](https://cyx2009.top/images/gravatar.png)](https://cyx2009.top/)
+[![](assets/img/favicon.ico)](https://cyx2009.top/)
 
 这是文字效果套链接 [**~~_点我_~~**](https://cyx2009.top/)
 
@@ -259,37 +267,18 @@ update on 2026 May 4th: 现在支持了 window.print() 的导出方案，体积�
 
 `;
 
-    // const SAMPLE = `# Markdown → Slides\nA clean, business-ready deck from plain text.\n\nPresenter: Jane Doe\nCompany: Example Corp\n\n---\n\n## Agenda\n- Why Markdown slides\n- How it works\n- Live demo\n- Tips\n- Q&A\n\n---\n\n## Why Markdown?\n- Focus on content, not formatting\n- Version control friendly\n- Quickly iterate and collaborate\n- Portable: works anywhere with a browser\n\n---\n\n## Formatting essentials\n- Emphasis with **bold** and *italic*\n- Links like [OpenAI](https://openai.com) and images below\n- Inline code: \`npm start\`\n- Code blocks:\n\n\`\`\`js\nfunction hello(name) {\n  console.log('Hello, ' + name + '!');\n}\nhello('world');\n\`\`\`\n\n---\n\n## Visuals\n![Chart](https://dummyimage.com/960x320/4b9cd3/ffffff&text=Business+Chart)\n\n- Add images to support your narrative\n- Keep slides focused and uncluttered\n\n---\n\n## Tips for great slides\n1. One idea per slide\n2. Use readable font sizes\n3. Contrast matters\n4. Keep code snippets small\n\n> Pro tip: Press F for fullscreen, use ← → to navigate.\n\n---\n\n# Thank you\n\nQuestions?\n`;
-
-    //       const SAMPLE = `# 代码块宽度测试
-
-    // ## 短代码
-    // \`\`\`javascript
-    // const x = 1;
-    // const y = 2;
-    // \`\`\`
-
-    // ## 超长行代码
-    // \`\`\`javascript
-    // // 这是一行非常非常非常非常非常非常非常非常非常非常非常非常非常非常非常非常非常非常非常非常非常非常非常非常长的代码行，应该会被限制在容器内这是一行非常非常非常非常非常非常非常非常非常非常非常非常非常非常非常非常非常非常非常非常非常非常非常非常长的代码行，应该会被限制在容器内这是一行非常非常非常非常非常非常非常非常非常非常非常非常非常非常非常非常非常非常非常非常非常非常非常非常长的代码行，应该会被限制在容器内
-    // const extremelyLongVariableName = "这是一个非常长的字符串，用来测试代码块的宽度限制和滚动行为，看看它是否会超出容器边界";
-    // \`\`\`
-
-    // ---
-
-    // 这是一个测试这是一个测试这是一个测试这是一个测试这是一个测试这是一个测试这是一个测试这是一个测试这是一个测试这是一个测试这是一个测试这是一个测试这是一个测试这是一个测试这是一个测试这是一个测试这是一个测试这是一个测试这是一个测试这是一个测试这是一个测试这是一个测试这是一个测试这是一个测试这是一个测试这是一个测试这是一个测试这是一个测试这是一个测试这是一个测试这是一个测试这是一个测试这是一个测试这是一个测试这是一个测试这是一个测试这是一个测试这是一个测试这是一个测试这是一个测试这是一个测试这是一个测试这是一个测试这是一个测试这是一个测试这是一个测试这是一个测试这是一个测试这是一个测试这是一个测试这是一个测试这是一个测试这是一个测试这是一个测试这是一个测试这是一个测试这是一个测试这是一个测试这是一个测试这是一个测试这是一个测试这是一个测试这是一个测试这是一个测试这是一个测试这是一个测试这是一个测试这是一个测试这是一个测试这是一个测试这是一个测试这是一个测试这是一个测试这是一个测试这是一个测试这是一个测试这是一个测试这是一个测试这是一个测试这是一个测试这是一个测试这是一个测试这是一个测试这是一个测试这是一个测试这是一个测试这是一个测试这是一个测试这是一个测试这是一个测试
-
-
-    // `;
     // State
     let slides = [];
     let index = 0;
+    // Never persist image approval or share it with another tab/document.
+    const approvedImageAddresses = new Set();
+    let documentImageAddresses = new Set();
+    let imagePrivacyView = '';
     let slideLineRanges = []; // 存储每个基础幻灯片在文本中的行范围 [{start: 0, end: 10, slideIndex: 0}, ...]
     let exportingPdf = false; // 防止重复导出
 
     // Setup theme from preference/localStorage
     const savedTheme = safeStorage.getItem('m2s-theme');
-    const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
     const normalizedSaved = (savedTheme === 'corporate') ? null : savedTheme;
     const initialTheme = normalizedSaved || 'light';
     setTheme(initialTheme);
@@ -305,18 +294,508 @@ update on 2026 May 4th: 现在支持了 window.print() 的导出方案，体积�
         dom.markdown.value = SAMPLE;
     }
 
-    // 自动保存功能：每10秒保存一次到 localStorage
-    setInterval(() => {
-        if (!draftAutosaveEnabled) return;
-        const content = dom.markdown.value;
-        safeStorage.setItem('m2s-markdown-content', content);
-    }, 10000); // 10秒
+    // Only edited documents are saved. Each tab keeps its own recovery copy,
+    // and checks the shared revision before updating the current draft.
+    const DRAFT_KEY = 'm2s-markdown-content';
+    const REVISION_KEY = 'm2s-draft-revision';
+    const RECOVERY_PREFIX = 'm2s-draft-recovery:';
+    const HISTORY_LIMIT = 20;
+    const HISTORY_BYTES = 2 * 1024 * 1024;
+    const STORAGE_TARGET_BYTES = 4 * 1024 * 1024;
+    const OWNER_LOCK_PREFIX = 'm2s-draft-live:';
+    const DRAFT_LEASE_MS = 24 * 60 * 60 * 1000;
+    const DRAFT_HEARTBEAT_MS = 30000;
+    const DRAFT_PROBE_MS = 150;
+    const draftWriter = window.crypto?.randomUUID?.() || Date.now() + '-' + Math.random().toString(36).slice(2);
+    const workingRecoveryKey = RECOVERY_PREFIX + 'working:' + draftWriter;
+    let recoverySequence = 0;
+    let savedEditorContent = dom.markdown.value;
+    let draftDirty = false;
+    let draftSaving = false;
+    let draftCheckpointTimer;
+    let draftFileName = 'presentation.md';
+    let hasWorkingCopy = false;
+    let draftLiveness = 'lease';
+    let ownershipRefresh = null;
+    let ownerChannel = null;
+    let ownerChannelFailed = false;
+    const ownerProbes = new Map();
+    const retiredRecovery = new Map();
+    let draftLocks = null;
+    let lockAccessFailed = false;
+    try { draftLocks = navigator.locks; } catch { lockAccessFailed = true; }
+    const ownerReady = new Promise(resolveReady => {
+        if (!draftLocks) { resolveReady(); return; }
+        const timeout = setTimeout(resolveReady, 250);
+        try {
+            // Never release on blur/visibility or beforeunload: a frozen page or
+            // cancelled navigation is still alive. The browser releases this
+            // lifetime lock when the document/renderer actually goes away.
+            Promise.resolve(draftLocks.request(OWNER_LOCK_PREFIX + draftWriter, () => {
+                draftLiveness = 'lock';
+                clearTimeout(timeout);
+                resolveReady();
+                checkpointWorkingCopy(); // Upgrade any early lease copy once its lock is held.
+                return new Promise(() => {});
+            })).catch(() => { clearTimeout(timeout); resolveReady(); });
+        } catch { clearTimeout(timeout); resolveReady(); }
+    });
+    try {
+        if (typeof BroadcastChannel === 'function') {
+            ownerChannel = new BroadcastChannel('m2s-draft-liveness');
+            ownerChannel.onmessage = ({ data }) => {
+                if (data?.type === 'probe' && Array.isArray(data.owners) && data.owners.includes(draftWriter)) {
+                    checkpointWorkingCopy();
+                    try { ownerChannel.postMessage({ type: 'alive', token: data.token, owner: draftWriter }); } catch { /* Remain conservative on the probing side. */ }
+                } else if (data?.type === 'alive') {
+                    ownerProbes.get(data.token)?.add(data.owner);
+                }
+            };
+            ownerChannel.onmessageerror = () => { ownerChannelFailed = true; };
+        }
+    } catch { ownerChannelFailed = true; }
 
-    // 页面卸载时也保存一次
-    window.addEventListener('beforeunload', () => {
-        if (!draftAutosaveEnabled) return;
-        const content = dom.markdown.value;
-        safeStorage.setItem('m2s-markdown-content', content);
+    function currentDraftVersion(content) {
+        const raw = safeStorage.getItem(REVISION_KEY);
+        try {
+            const revision = JSON.parse(raw);
+            if (revision && revision.content === content && typeof revision.id === 'string') return revision.id;
+        } catch { /* Old drafts have no revision metadata. */ }
+        return 'legacy:' + content;
+    }
+    let savedDraftVersion = currentDraftVersion(savedContent);
+
+    function setDraftNotice(message) {
+        draftNotice = message;
+        recordStorageResult('write', DRAFT_KEY, !storageFailures.has('write:' + DRAFT_KEY));
+    }
+
+    function recoveryEntries() {
+        try {
+            const entries = [];
+            for (let i = 0; i < localStorage.length; i++) {
+                const key = localStorage.key(i);
+                if (!key?.startsWith(RECOVERY_PREFIX)) continue;
+                try {
+                    const value = localStorage.getItem(key);
+                    const entry = JSON.parse(value);
+                    if (entry && typeof entry.content === 'string' && Number.isFinite(entry.updatedAt)) entries.push({ ...entry, key, storedValue: value, bytes: 2 * (key.length + value.length) });
+                } catch { /* Ignore damaged recovery records, keeping other copies usable. */ }
+            }
+            return entries.sort((a, b) => b.updatedAt - a.updatedAt);
+        } catch {
+            return [];
+        }
+    }
+
+    function updateRecoveryButton() {
+        const button = $('#restoreDraft');
+        if (button) {
+            let savedVersionAvailable = false;
+            try {
+                const current = localStorage.getItem(DRAFT_KEY);
+                savedVersionAvailable = current !== null && current !== dom.markdown.value;
+            } catch { /* Recovery copies remain usable if the main draft is denied. */ }
+            button.disabled = !savedVersionAvailable && recoveryEntries().length === 0;
+        }
+    }
+
+    function activeRecovery(entry) {
+        if (retiredRecovery.has(entry.key) && retiredRecovery.get(entry.key) === entry.storedValue) return false;
+        // Lock-backed records stay protected until an atomic lock probe proves
+        // the owner is gone, even if beforeunload was cancelled after a write.
+        return entry.key.includes(':working:') &&
+            (entry.liveness === 'lock' || entry.active !== false);
+    }
+
+    function retireWorkingCopy(entry) {
+        try {
+            // A probe can overlap another tab's checkpoint. Never apply a stale
+            // result to a record whose owner or contents have since changed.
+            if (localStorage.getItem(entry.key) !== entry.storedValue) return;
+            localStorage.setItem(entry.key, JSON.stringify({
+                content: entry.content, updatedAt: entry.updatedAt, active: false,
+                reason: entry.active === false ? entry.reason : 'Interrupted tab recovery',
+            }));
+            retiredRecovery.delete(entry.key);
+        } catch (error) {
+            // A full quota may prevent even adding active:false to a minimal
+            // legacy record. Retire its exact bytes in memory until the usual
+            // history policy can free space; denied access remains unknown.
+            if (quotaExceeded(error)) retiredRecovery.set(entry.key, entry.storedValue);
+        }
+    }
+
+    async function probeLeaseOwners(owners) {
+        if (ownerChannelFailed) return null;
+        if (!ownerChannel || !owners.length) return new Set();
+        const token = draftWriter + ':' + recoverySequence++;
+        const alive = new Set();
+        ownerProbes.set(token, alive);
+        try {
+            ownerChannel.postMessage({ type: 'probe', token, owners });
+            await new Promise(resolve => setTimeout(resolve, DRAFT_PROBE_MS));
+            return alive;
+        } catch { return null; }
+        finally { ownerProbes.delete(token); }
+    }
+
+    function refreshRecoveryOwnership() {
+        if (ownershipRefresh) return ownershipRefresh;
+        ownershipRefresh = (async () => {
+            for (const [key, value] of retiredRecovery) {
+                try {
+                    if (localStorage.getItem(key) !== value) retiredRecovery.delete(key);
+                } catch { /* Retain the proof if storage cannot currently be read. */ }
+            }
+            const expired = [];
+            for (const entry of recoveryEntries().filter(activeRecovery)) {
+                const validOwner = typeof entry.owner === 'string' && /^[a-z0-9-]{1,128}$/i.test(entry.owner);
+                const owner = validOwner ? entry.owner : entry.key.slice((RECOVERY_PREFIX + 'working:').length);
+                if (owner === draftWriter) continue;
+                if (entry.liveness === 'lock' && lockAccessFailed) continue;
+                if (entry.liveness === 'lock' && typeof draftLocks?.request === 'function' && validOwner) {
+                    try {
+                        await draftLocks.request(OWNER_LOCK_PREFIX + entry.owner, { ifAvailable: true }, lock => {
+                            if (lock) retireWorkingCopy(entry);
+                        });
+                    } catch { /* An unavailable/denied lock API cannot prove death. */ }
+                } else {
+                    const leaseUntil = Number.isFinite(entry.leaseUntil) ? entry.leaseUntil : entry.updatedAt + DRAFT_LEASE_MS;
+                    if (Date.now() >= leaseUntil) {
+                        // A page may have published a lease before its lifetime
+                        // lock finished acquiring. A held lock is positive life
+                        // evidence regardless of the older record schema.
+                        if (typeof draftLocks?.request === 'function') {
+                            let held = false;
+                            try {
+                                await draftLocks.request(OWNER_LOCK_PREFIX + owner, { ifAvailable: true }, lock => { held = !lock; });
+                            } catch { continue; }
+                            if (held) continue;
+                        }
+                        expired.push({ entry, owner });
+                    }
+                }
+            }
+            const alive = await probeLeaseOwners(expired.map(item => item.owner));
+            if (alive) {
+                for (const { entry, owner } of expired) {
+                    if (!alive.has(owner)) retireWorkingCopy(entry);
+                }
+            }
+            updateRecoveryButton();
+        })().catch(() => {}).finally(() => { ownershipRefresh = null; });
+        return ownershipRefresh;
+    }
+
+    function historyCandidates(entries, key, retainContents) {
+        const protectedKeys = new Set([key]);
+        for (const content of new Set([dom.markdown.value, ...retainContents])) {
+            const matches = entries.filter(entry => entry.content === content);
+            const keep = matches.find(activeRecovery) || matches[0];
+            if (keep) protectedKeys.add(keep.key);
+        }
+        return entries.filter(entry => !activeRecovery(entry) && !protectedKeys.has(entry.key)).reverse();
+    }
+
+    function removeHistory(entry) {
+        try {
+            if (localStorage.getItem(entry.key) !== entry.storedValue) return false;
+            localStorage.removeItem(entry.key);
+            retiredRecovery.delete(entry.key);
+            return true;
+        } catch {
+            return false;
+        }
+    }
+
+    function trimDraftHistory(key, value, retainContents) {
+        const entries = recoveryEntries();
+        try {
+            let bytes = 0;
+            for (let i = 0; i < localStorage.length; i++) {
+                const storageKey = localStorage.key(i);
+                bytes += 2 * (storageKey.length + localStorage.getItem(storageKey).length);
+            }
+            const previousValue = localStorage.getItem(key);
+            bytes += 2 * (key.length + value.length) - (previousValue === null ? 0 : 2 * (key.length + previousValue.length));
+            const histories = entries.filter(entry => !activeRecovery(entry) && entry.key !== key);
+            let count = histories.length;
+            let historyBytes = histories.reduce((sum, entry) => sum + entry.bytes, 0);
+            if (key.startsWith(RECOVERY_PREFIX) && !activeRecovery({ key, ...JSON.parse(value) })) {
+                count++;
+                historyBytes += 2 * (key.length + value.length);
+            }
+            for (const entry of historyCandidates(entries, key, retainContents)) {
+                if (count <= HISTORY_LIMIT && historyBytes <= HISTORY_BYTES && bytes <= STORAGE_TARGET_BYTES) break;
+                if (removeHistory(entry)) {
+                    count--;
+                    historyBytes -= entry.bytes;
+                    bytes -= entry.bytes;
+                }
+            }
+        } catch { /* A real write below reports denied storage access. */ }
+    }
+
+    function writeDraftValue(key, value, retainContents = []) {
+        trimDraftHistory(key, value, retainContents);
+        // Quotas vary by browser and can also include unrelated origin data.
+        // Reclaim one eligible history at a time, with a fixed retry bound.
+        for (let attempt = 0; attempt <= HISTORY_LIMIT; attempt++) {
+            try {
+                localStorage.setItem(key, value);
+                recordStorageResult('write', key, true);
+                return true;
+            } catch (error) {
+                const candidate = quotaExceeded(error) && attempt < HISTORY_LIMIT && historyCandidates(recoveryEntries(), key, retainContents)[0];
+                if (!candidate || !removeHistory(candidate)) break;
+            }
+        }
+        recordStorageResult('write', key, false);
+        return false;
+    }
+
+    function quotaExceeded(error) {
+        return error?.name === 'QuotaExceededError' || error?.name === 'NS_ERROR_DOM_QUOTA_REACHED' || error?.code === 22 || error?.code === 1014;
+    }
+
+    function clearRecoveryFailures(key) {
+        for (const failure of storageFailures) {
+            if (failure.startsWith('write:' + RECOVERY_PREFIX)) storageFailures.delete(failure);
+        }
+        recordStorageResult('write', key, true);
+    }
+
+    function backupDraft(content, reason, working = false, retainContents = [], release = false) {
+        const entries = recoveryEntries();
+        // Reuse immutable history with identical Markdown. An active copy in a
+        // different tab can change, so it cannot substitute for such a history.
+        const duplicate = !working && entries.find(entry => !activeRecovery(entry) && entry.content === content);
+        if (duplicate) {
+            clearRecoveryFailures(duplicate.key);
+            return true;
+        }
+        const key = working ? workingRecoveryKey : RECOVERY_PREFIX + Date.now() + ':' + draftWriter + ':' + recoverySequence++;
+        const existing = working && entries.find(entry => entry.key === key);
+        if (existing && existing.content === content && existing.active !== false && !release &&
+            existing.liveness === draftLiveness && existing.leaseUntil > Date.now() + DRAFT_LEASE_MS - DRAFT_HEARTBEAT_MS) {
+            hasWorkingCopy = true;
+            clearRecoveryFailures(key);
+            return true;
+        }
+        const now = Date.now();
+        const success = writeDraftValue(key, JSON.stringify({
+            content, reason, updatedAt: existing?.content === content ? existing.updatedAt : now,
+            ...(working ? { active: !release, owner: draftWriter, liveness: draftLiveness,
+                lastSeen: now, leaseUntil: now + DRAFT_LEASE_MS } : {}),
+        }), retainContents);
+        if (success) {
+            if (working) hasWorkingCopy = !release;
+            clearRecoveryFailures(key);
+        }
+        updateRecoveryButton();
+        return success;
+    }
+
+    function markDraftEdited() {
+        draftDirty = dom.markdown.value !== savedEditorContent;
+        clearTimeout(draftCheckpointTimer);
+        if (draftDirty) draftCheckpointTimer = setTimeout(() => backupDraft(dom.markdown.value, 'Unsaved edits', true), 500);
+    }
+
+    function checkpointWorkingCopy() {
+        if (draftDirty || hasWorkingCopy) backupDraft(dom.markdown.value, 'This tab’s latest edits', true);
+    }
+
+    async function saveDraft(manual = false) {
+        if (draftSaving || (!manual && (!draftAutosaveEnabled || !draftDirty))) return false;
+        draftSaving = true;
+        if (dom.saveContent) dom.saveContent.disabled = true;
+        const save = async () => {
+            await ownerReady;
+            let content = dom.markdown.value;
+            // A separate key per tab preserves local work even if storage lacks
+            // Web Locks or a browser closes before the shared write completes.
+            if (!backupDraft(content, 'Unsaved edits', true)) {
+                // Crashed owners may be occupying the space needed for this
+                // first checkpoint. Retire provable or expired owners, then
+                // retry while keeping the editor and shared draft unchanged.
+                await refreshRecoveryOwnership();
+                content = dom.markdown.value;
+                if (!backupDraft(content, 'Unsaved edits', true)) {
+                    recordStorageResult('write', DRAFT_KEY, false);
+                    return false;
+                }
+            }
+            await refreshRecoveryOwnership();
+            // The liveness probe is asynchronous; include edits made while it
+            // ran before committing a version or clearing the dirty flag.
+            if (content !== dom.markdown.value) {
+                content = dom.markdown.value;
+                if (!backupDraft(content, 'Unsaved edits', true)) return false;
+            }
+            let latest = safeStorage.getItem(DRAFT_KEY);
+            let readFailed = storageFailures.has('read:' + DRAFT_KEY);
+            if (readFailed && draftAutosaveEnabled) {
+                // After an explicit successful Save, cooperating tabs can still
+                // compare the complete version record if only the legacy key's
+                // reads are denied. Startup never opts into this fallback.
+                try {
+                    const revision = JSON.parse(safeStorage.getItem(REVISION_KEY));
+                    if (typeof revision?.content === 'string' && typeof revision.id === 'string') {
+                        latest = revision.content;
+                        readFailed = false;
+                        recordStorageResult('read', DRAFT_KEY, true);
+                    }
+                } catch { /* Keep autosaving paused when neither copy is readable. */ }
+            }
+            const latestVersion = currentDraftVersion(latest);
+            const conflict = !readFailed && latestVersion !== savedDraftVersion && latest !== content;
+            if (conflict) {
+                setDraftNotice('Another tab saved a newer draft. Your edits are preserved separately. Download .md, use Recover draft, or choose Save to resolve the conflict.');
+                if (!manual || !window.confirm('Another tab saved a newer draft. Replace it with this tab’s document? Both documents will be kept in Recover draft.')) return false;
+            }
+            if (readFailed && !manual) return false;
+            const retainContents = [content, latest];
+            if (latest !== null && latest !== content && !backupDraft(latest, conflict ? 'Other tab before conflict resolution' : 'Previous saved draft', false, retainContents)) return false;
+            const version = { id: draftWriter + ':' + Date.now() + ':' + recoverySequence++, content, updatedAt: Date.now() };
+            const previousRevision = safeStorage.getItem(REVISION_KEY);
+            if (!writeDraftValue(REVISION_KEY, JSON.stringify(version), retainContents)) return false;
+            if (!writeDraftValue(DRAFT_KEY, content, retainContents)) {
+                // The Markdown write is the commit point. A failed commit keeps
+                // the shared document intact and restores its revision if this
+                // operation still owns the metadata.
+                if (safeStorage.getItem(REVISION_KEY) === JSON.stringify(version)) {
+                    if (previousRevision === null) {
+                        try { localStorage.removeItem(REVISION_KEY); } catch { /* A mismatched revision is ignored when reading. */ }
+                    } else writeDraftValue(REVISION_KEY, previousRevision, retainContents);
+                }
+                return false;
+            }
+            savedDraftVersion = currentDraftVersion(content);
+            savedEditorContent = content;
+            draftDirty = false;
+            draftAutosaveEnabled = true;
+            clearTimeout(draftCheckpointTimer);
+            recordStorageResult('read', DRAFT_KEY, true);
+            setDraftNotice('');
+            // Keep one copy owned by this tab. It protects simultaneous saves
+            // even on browsers without Web Locks, without duplicating every save.
+            updateRecoveryButton();
+            return true;
+        };
+        try {
+            // localStorage has no compare-and-swap. Serialize cooperating tabs
+            // when supported; per-tab copies also protect the fallback path.
+            if (!draftLocks) return await save();
+            let started = false;
+            try {
+                return await draftLocks.request('m2s-draft-save', () => { started = true; return save(); });
+            } catch (error) {
+                if (started) throw error;
+                return await save();
+            }
+        } finally {
+            draftSaving = false;
+            if (dom.saveContent) dom.saveContent.disabled = false;
+        }
+    }
+
+    setInterval(() => { void saveDraft(); }, 10000);
+    setInterval(() => { checkpointWorkingCopy(); void refreshRecoveryOwnership(); }, DRAFT_HEARTBEAT_MS);
+    const resumeDraft = () => { checkpointWorkingCopy(); void refreshRecoveryOwnership(); };
+    window.addEventListener('focus', resumeDraft);
+    window.addEventListener('pageshow', resumeDraft);
+    document.addEventListener('visibilitychange', () => {
+        if (document.hidden) checkpointWorkingCopy();
+        else resumeDraft();
+    });
+    window.addEventListener('beforeunload', event => {
+        if (!draftDirty && !hasWorkingCopy) return;
+        // Unload cannot reliably await Web Locks. Write only this tab's copy;
+        // never overwrite the shared draft from a closing, potentially stale tab.
+        if (!backupDraft(dom.markdown.value, draftDirty ? 'Unsaved edits from a closed tab' : 'Saved document from a closed tab', true)) {
+            if (draftDirty) {
+                event.preventDefault();
+                event.returnValue = '';
+            }
+        }
+    });
+    window.addEventListener('pagehide', event => {
+        if (!event.persisted && (draftDirty || hasWorkingCopy)) {
+            backupDraft(dom.markdown.value, 'Draft from a closed tab', true, [], true);
+        }
+    });
+    window.addEventListener('storage', event => {
+        if (event.key === DRAFT_KEY || event.key === REVISION_KEY) {
+            const latest = safeStorage.getItem(DRAFT_KEY);
+            if (latest !== savedEditorContent && latest !== dom.markdown.value) {
+                setDraftNotice('Another tab saved a different draft. This tab’s content is unchanged. Use Recover draft to open the saved version, or Download .md to keep this document.');
+            }
+        }
+        updateRecoveryButton();
+    });
+    updateRecoveryButton();
+    void refreshRecoveryOwnership();
+    if (recoveryEntries().some(entry => entry.content !== dom.markdown.value)) {
+        setDraftNotice('Recovery copies are available in Recover draft. Download .md to keep a copy outside this browser.');
+    }
+
+    function replaceEditorContent(content, reason) {
+        // A file read may finish after export has disabled the visible
+        // controls. Do not replace its document or approvals mid-capture.
+        if (exportingPdf) {
+            setDraftNotice('Wait for PDF export to finish, then import or replace the document again.');
+            return false;
+        }
+        if (dom.markdown.value !== content) {
+            if (!window.confirm('Replace the current document? A recovery copy will be kept in this browser.')) return false;
+            if (!backupDraft(dom.markdown.value, reason)) {
+                setDraftNotice('A recovery copy could not be saved. Download .md before replacing this document.');
+                return false;
+            }
+        }
+        approvedImageAddresses.clear();
+        dom.markdown.value = content;
+        markDraftEdited();
+        compileAndRender(true);
+        return true;
+    }
+
+    $('#importMarkdown')?.addEventListener('click', () => $('#importMarkdownFile')?.click());
+    $('#importMarkdownFile')?.addEventListener('change', async event => {
+        const file = event.target.files?.[0];
+        if (!file) return;
+        try {
+            const content = await file.text();
+            if (replaceEditorContent(content, 'Before Markdown import')) draftFileName = file.name.replace(/\.(?:md|markdown|txt)$/i, '') + '.md';
+        } catch {
+            setDraftNotice('The Markdown file could not be read. The current document is unchanged.');
+        } finally {
+            event.target.value = '';
+        }
+    });
+    $('#downloadMarkdown')?.addEventListener('click', () => {
+        const url = URL.createObjectURL(new Blob([dom.markdown.value], { type: 'text/markdown;charset=utf-8' }));
+        const anchor = document.createElement('a');
+        anchor.href = url;
+        anchor.download = draftFileName;
+        anchor.click();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+    });
+    $('#restoreDraft')?.addEventListener('click', () => {
+        const entries = recoveryEntries();
+        const latest = safeStorage.getItem(DRAFT_KEY);
+        if (latest !== null) entries.unshift({ content: latest, reason: 'Current saved draft', updatedAt: Date.now() });
+        if (!entries.length) return;
+        const choices = entries.slice(0, 21);
+        const description = choices.map((entry, i) => `${i + 1}. ${new Date(entry.updatedAt).toLocaleString()} — ${entry.reason}: ${entry.content.replace(/\s+/g, ' ').slice(0, 60) || '(empty document)'}`).join('\n');
+        const answer = window.prompt('Choose a draft number to recover:\n\n' + description, '1');
+        if (answer === null || !/^\d+$/.test(answer.trim())) return;
+        const entry = choices[Number(answer.trim()) - 1];
+        if (entry && replaceEditorContent(entry.content, 'Before draft recovery')) {
+            setDraftNotice('Draft recovered into the editor. Choose Save to keep it as the current saved draft.');
+        }
     });
 
     // Render initial
@@ -325,24 +804,40 @@ update on 2026 May 4th: 现在支持了 window.print() 的导出方案，体积�
 
     // Event listeners
     window.addEventListener('resize', layoutStage);
+    if (window.ResizeObserver) new ResizeObserver(layoutStage).observe(dom.stageWrapper);
     document.addEventListener('fullscreenchange', layoutStage);
 
     dom.themeSelect.addEventListener('change', (e) => setTheme(e.target.value));
     dom.paginationMode.addEventListener('change', () => compileAndRender());
-    $('#loadSample').addEventListener('click', () => { dom.markdown.value = SAMPLE; compileAndRender(true); });
+    dom.loadImages?.addEventListener('click', () => {
+        // Include edits still waiting for the debounce, and approve a snapshot
+        // of exact URLs. An image added later cannot inherit a blanket grant.
+        compileAndRender();
+        documentImageAddresses.forEach(address => approvedImageAddresses.add(address));
+        compileAndRender();
+    });
+    dom.blockImages?.addEventListener('click', () => {
+        approvedImageAddresses.clear();
+        compileAndRender();
+    });
+    $('#loadSample').addEventListener('click', () => { replaceEditorContent(SAMPLE, 'Before loading sample'); });
 
     // 保存按钮功能
     if (dom.saveContent) {
         const originalText = dom.saveContent.textContent;
         let saveFeedbackTimer;
-        dom.saveContent.addEventListener('click', () => {
-            const content = dom.markdown.value;
+        dom.saveContent.addEventListener('click', async () => {
             clearTimeout(saveFeedbackTimer);
             dom.saveContent.textContent = originalText;
             dom.saveContent.style.opacity = '1';
-            if (!safeStorage.setItem('m2s-markdown-content', content)) return;
-            draftAutosaveEnabled = true;
-            recordStorageResult('read', 'm2s-markdown-content', true);
+            dom.saveContent.disabled = true;
+            let saved;
+            try {
+                saved = await saveDraft(true);
+            } finally {
+                dom.saveContent.disabled = false;
+            }
+            if (!saved) return;
             // 视觉反馈：临时改变按钮文本
             dom.saveContent.textContent = 'Saved!';
             dom.saveContent.style.opacity = '0.7';
@@ -410,6 +905,7 @@ update on 2026 May 4th: 现在支持了 window.print() 的导出方案，体积�
     // Debounced input handler
     let timer = null;
     dom.markdown.addEventListener('input', () => {
+        markDraftEdited();
         window.clearTimeout(timer);
         timer = window.setTimeout(() => {
             timer = null;
@@ -474,7 +970,6 @@ update on 2026 May 4th: 现在支持了 window.print() 的导出方案，体积�
         }
 
         // 获取点击的行内容
-        const clickedLine = lines[lineNumber] || '';
 
         // Use the compiled, fence-aware boundaries instead of reparsing with
         // a legacy backtick toggle.
@@ -483,8 +978,6 @@ update on 2026 May 4th: 现在支持了 window.print() 的导出方案，体积�
         const range = slideLineRanges[baseSlideIndex];
         if (!range) return -1;
 
-        console.log(`\n点击位置: 行 ${lineNumber}, 内容: "${clickedLine.substring(0, 50)}"`);
-        console.log(`归属基础幻灯片索引: ${baseSlideIndex}, 行范围 ${range.start}-${range.end}, 渐进式索引 ${range.progressiveStartIndex}-${range.progressiveStartIndex + (range.progressiveCount || 1) - 1}`);
 
         if (range.progressiveStartIndex !== undefined && range.progressiveCount !== undefined) {
             return range.progressiveStartIndex + range.progressiveCount - 1;
@@ -595,7 +1088,7 @@ update on 2026 May 4th: 现在支持了 window.print() 的导出方案，体积�
     function gotoSlide(i) {
         if (!slides.length) return;
         index = Math.max(0, Math.min(slides.length - 1, i));
-        dom.currentSlide.innerHTML = slides[index] || '';
+        mountSlide(dom.currentSlide, slides[index]);
         renderKaTeX();
         updateHud();
     }
@@ -616,466 +1109,203 @@ update on 2026 May 4th: 现在支持了 window.print() 的导出方案，体积�
         const pct = slides.length ? ((index + 1) / slides.length) * 100 : 0;
         dom.progressFill.style.width = pct.toFixed(2) + '%';
         // Update deck title from first H1, if present
-        const tmp = document.createElement('div');
-        tmp.innerHTML = slides[0] || '';
-        const h1 = tmp.querySelector('h1');
-        dom.deckTitle.textContent = h1 ? h1.textContent : 'Presentation';
+        dom.deckTitle.textContent = slides[0]?.base.title || 'Presentation';
     }
 
     // 手动分页模式：根据 \pause 标记生成幻灯片
-    function generateManualPaginationSlides(tempDiv, pauseMarkers) {
-        const markers = Array.from(pauseMarkers); // querySelectorAll already follows DOM order
-        if (!markers.length) return [tempDiv.innerHTML];
-
-        // A DOM Range preserves ancestor boundaries when a pause is inside
-        // nested lists, blockquotes or other compound elements.
-        const pages = markers.map(marker => {
-            const range = document.createRange();
-            range.selectNodeContents(tempDiv);
-            range.setEndBefore(marker);
-
-            const page = document.createElement('div');
-            page.appendChild(range.cloneContents());
-            page.querySelectorAll('.pause-marker[data-pause="true"]').forEach(el => el.remove());
-            return page.innerHTML;
-        });
-
-        const lastPage = tempDiv.cloneNode(true);
-        lastPage.querySelectorAll('.pause-marker[data-pause="true"]').forEach(el => el.remove());
-        pages.push(lastPage.innerHTML);
-        return pages;
-    }
-
-    // 生成渐进式幻灯片（类似 PPT 动画效果）
+    // Each authored section owns one detached template. Progressive pages only
+    // hold a reference to that template and a reveal index; DOM expansion happens
+    // when a page is viewed or exported, never once per step while compiling.
     function generateProgressiveSlides(html) {
-        const paginationMode = dom.paginationMode ? dom.paginationMode.value : 'auto';
-        console.log(`\n========== 开始生成渐进式幻灯片 (模式: ${paginationMode}) ==========`);
-        const tempDiv = document.createElement('div');
-        tempDiv.innerHTML = html;
-
-        // 如果是手动模式，检查是否有 \pause 标记
-        if (paginationMode === 'manual') {
-            const pauseMarkers = tempDiv.querySelectorAll('.pause-marker[data-pause="true"]');
-            if (pauseMarkers.length === 0) {
-                // 没有 \pause 标记，返回原始幻灯片（不分页）
-                console.log('手动模式：未找到 \\pause 标记，返回单页幻灯片');
-                return [html];
-            }
-            console.log(`手动模式：找到 ${pauseMarkers.length} 个 \\pause 标记`);
-            return generateManualPaginationSlides(tempDiv, pauseMarkers);
-        }
-
-        // 自动模式：保持原有逻辑
-
-        // Use the same content rules when assigning and revealing a step.
-        const hasTextOrImage = el => el.textContent.trim().length > 0 || !!el.querySelector('img');
-        const hasProgressiveContent = el => {
-            if (el.tagName === 'TR') {
-                return Array.from(el.querySelectorAll('td')).some(hasTextOrImage);
-            }
-            if (el.tagName === 'PRE' && el.classList.contains('code')) {
-                return !!el.querySelector('code')?.textContent.trim().length;
-            }
-            return hasTextOrImage(el);
+        const mode = dom.paginationMode ? dom.paginationMode.value : 'auto';
+        const template = document.createElement('div');
+        template.innerHTML = html;
+        const base = {
+            template,
+            mode,
+            title: template.querySelector('h1')?.textContent || 'Presentation',
+            markers: [],
+            stepCount: 1,
         };
 
-        // 查找所有可渐进显示的元素，按照它们在 DOM 中的顺序处理
-        const progressiveElements = [];
-        let elementIndex = 0;
-
-        // 使用 TreeWalker 按照 DOM 顺序遍历
-        const walker = document.createTreeWalker(
-            tempDiv,
-            NodeFilter.SHOW_ELEMENT,
-            {
-                acceptNode: function (node) {
-                    // 跳过代码块、mermaid 和 LaTeX 公式块
-                    if (node.tagName === 'PRE' && node.classList.contains('code')) {
-                        return NodeFilter.FILTER_REJECT;
-                    }
-                    if (node.classList.contains('mermaid')) {
-                        return NodeFilter.FILTER_REJECT;
-                    }
-                    // Include display math as one progressive item.
-                    if (node.classList.contains('katex-display-wrapper')) {
-                        return NodeFilter.FILTER_ACCEPT;
-                    }
-                    // 跳过 admonition 块内部的元素（admonition 块本身会被处理，但内部元素不应该被单独处理）
-                    const parentAdmonition = node.closest('.admonition');
-                    if (parentAdmonition && node !== parentAdmonition) {
-                        return NodeFilter.FILTER_REJECT;
-                    }
-                    // 跳过代码块内部的元素（code 标签）
-                    if (node.closest('pre.code')) {
-                        return NodeFilter.FILTER_REJECT;
-                    }
-                    return NodeFilter.FILTER_ACCEPT;
-                }
-            }
-        );
-
-        let node;
-        while (node = walker.nextNode()) {
-            let shouldProcess = false;
-
-            // 标题（h1-h6）
-            if (/^H[1-6]$/.test(node.tagName)) {
-                if (!node.closest('blockquote') && !node.closest('.admonition')) {
-                    shouldProcess = true;
-                }
-            }
-            // 段落
-            else if (node.tagName === 'P') {
-                if (!node.closest('li') && !node.closest('blockquote') && !node.closest('.admonition')) {
-                    shouldProcess = true;
-                    // 检查段落后面是否紧跟着 LaTeX 公式块
-                    let nextSibling = node.nextElementSibling;
-                    if (nextSibling && nextSibling.classList.contains('katex-display-wrapper')) {
-                        // 将 LaTeX 公式块和段落使用相同的索引，这样它们会一起显示
-                        nextSibling.setAttribute('data-progressive-index', elementIndex);
-                    }
-                }
-            }
-            // 列表项（只处理顶级列表的直接子项）
-            else if (node.tagName === 'LI') {
-                const list = node.parentElement;
-                // Include nested list items as their own progressive steps.
-                if (list.tagName === 'UL' || list.tagName === 'OL') {
-                    shouldProcess = true;
-                }
-            }
-            // 表格行（tr）
-            else if (node.tagName === 'TR' && node.closest('tbody')) {
-                shouldProcess = true;
-            }
-            // Display math
-            else if (node.classList.contains('katex-display-wrapper')) {
-                shouldProcess = true;
-            }
-            // blockquote
-            else if (node.tagName === 'BLOCKQUOTE') {
-                shouldProcess = true;
-            }
-            // admonition 块
-            else if (node.classList.contains('admonition')) {
-                shouldProcess = true;
-            }
-
-            if (shouldProcess) {
-                // 检查元素是否有实际内容，跳过空内容
-                if (hasProgressiveContent(node)) {
-                    node.setAttribute('data-progressive-index', elementIndex++);
-                    progressiveElements.push(node);
-                }
-            }
+        if (mode === 'manual') {
+            base.markers = Array.from(template.querySelectorAll('.pause-marker[data-pause="true"]'));
+            base.stepCount = base.markers.length + 1;
+        } else {
+            const hasTextOrImage = el => el.textContent.trim().length > 0 || !!el.querySelector('img');
+            // querySelectorAll returns DOM order, including nested list steps.
+            // A single pass replaces the old code-block insertion/sorting loops.
+            const candidates = template.querySelectorAll(
+                'h1,h2,h3,h4,h5,h6,p,li,tbody tr,.katex-display-wrapper,blockquote,.admonition,pre.code,.mermaid'
+            );
+            let step = 0;
+            candidates.forEach(el => {
+                // These containers own their complete contents as one step.
+                if (el.parentElement.closest('.admonition,pre.code,.mermaid,.katex-display-wrapper')) return;
+                if (/^H[1-6]$/.test(el.tagName) && el.closest('blockquote')) return;
+                if (el.tagName === 'P' && el.closest('li,blockquote')) return;
+                const hasContent = el.tagName === 'TR'
+                    ? Array.from(el.querySelectorAll('td')).some(hasTextOrImage)
+                    : hasTextOrImage(el);
+                if (hasContent) el.dataset.progressiveIndex = String(step++);
+            });
+            base.stepCount = Math.max(1, step);
         }
+        return Array.from({ length: base.stepCount }, (_, step) => ({ base, step }));
+    }
 
-        console.log(`找到 ${progressiveElements.length} 个渐进式元素（不包括代码块）`);
-
-        // 后处理：确保 admonition 块内部的元素不会被单独处理
-        // 移除所有在 admonition 块内部的元素的 data-progressive-index 属性
-        tempDiv.querySelectorAll('.admonition [data-progressive-index]').forEach(el => {
-            if (!el.classList.contains('admonition')) {
-                el.removeAttribute('data-progressive-index');
-            }
+    function mountSlide(root, page) {
+        if (!page) {
+            root.replaceChildren();
+            return;
+        }
+        const { base, step } = page;
+        if (base.mode === 'manual' && step < base.markers.length) {
+            // A Range retains ancestor boundaries for pauses inside a list,
+            // blockquote, or inline element without storing cumulative copies.
+            const range = document.createRange();
+            range.selectNodeContents(base.template);
+            range.setEndBefore(base.markers[step]);
+            root.replaceChildren(range.cloneContents());
+        } else {
+            const clone = base.template.cloneNode(true);
+            // Moving nodes one at a time avoids the argument limit on large pages.
+            root.replaceChildren();
+            while (clone.firstChild) root.appendChild(clone.firstChild);
+        }
+        root.querySelectorAll('.pause-marker[data-pause="true"]').forEach(el => el.remove());
+        root.querySelectorAll('[data-progressive-index]').forEach(el => {
+            if (Number(el.dataset.progressiveIndex) > step) el.remove();
+            else el.removeAttribute('data-progressive-index');
         });
-
-        // 后处理：确保代码块和 mermaid 块作为独立的渐进式元素
-        // 按照 DOM 顺序处理代码块，确保每个代码块都有唯一的、递增的索引
-        // 使用 TreeWalker 确保按照 DOM 顺序获取代码块
-        const codeBlocks = [];
-        const codeBlockWalker = document.createTreeWalker(
-            tempDiv,
-            NodeFilter.SHOW_ELEMENT,
-            {
-                acceptNode: function (codeEl) {
-                    // The admonition already owns this entire reveal step.
-                    if (codeEl.closest('.admonition')) return NodeFilter.FILTER_REJECT;
-                    if ((codeEl.tagName === 'PRE' && codeEl.classList.contains('code')) ||
-                        codeEl.classList.contains('mermaid')) {
-                        return NodeFilter.FILTER_ACCEPT;
-                    }
-                    return NodeFilter.FILTER_SKIP;
-                }
-            }
-        );
-        let codeBlockNode;
-        while (codeBlockNode = codeBlockWalker.nextNode()) {
-            codeBlocks.push(codeBlockNode);
-        }
-
-        if (codeBlocks.length > 0) {
-            console.log(`\n找到 ${codeBlocks.length} 个代码块/Mermaid 块，按 DOM 顺序处理...`);
-            codeBlocks.forEach((el, idx) => {
-                const preview = el.textContent.substring(0, 30).replace(/\n/g, ' ');
-                console.log(`  代码块 ${idx + 1} (DOM 顺序): "${preview}..."`);
-            });
-
-            // 收集所有已分配索引的元素（开始时只包括渐进式元素），按 DOM 顺序排序
-            const allIndexedElements = progressiveElements.map(el => ({
-                element: el,
-                index: parseInt(el.getAttribute('data-progressive-index'))
-            })).sort((a, b) => {
-                const pos = a.element.compareDocumentPosition(b.element);
-                if (pos & Node.DOCUMENT_POSITION_PRECEDING) return -1;
-                if (pos & Node.DOCUMENT_POSITION_FOLLOWING) return 1;
-                return 0;
-            });
-
-            // 为每个代码块分配索引（按 DOM 顺序）
-            codeBlocks.forEach((codeEl, codeIdx) => {
-                // 找到代码块前面最后一个已分配索引的元素
-                let maxIndex = -1;
-                let precedingElement = null;
-
-                // 遍历所有已分配索引的元素，找到在代码块前面的最后一个
-                allIndexedElements.forEach(item => {
-                    const pos = item.element.compareDocumentPosition(codeEl);
-                    if (pos & Node.DOCUMENT_POSITION_PRECEDING) {
-                        if (item.index > maxIndex) {
-                            maxIndex = item.index;
-                            precedingElement = item.element;
-                        }
-                    }
-                });
-
-                // 代码块的索引 = 前面最后一个元素的索引 + 1
-                // 如果前面没有元素，使用当前最大索引 + 1（确保每个代码块都有唯一索引）
-                const codeIndex = maxIndex >= 0 ? maxIndex + 1 : (allIndexedElements.length > 0
-                    ? Math.max(...allIndexedElements.map(item => item.index)) + 1
-                    : 0);
-
-                codeEl.setAttribute('data-progressive-index', codeIndex.toString());
-
-                // 调试输出
-                const codeType = codeEl.tagName === 'PRE' ? '代码块' : 'Mermaid 图表';
-                const codePreview = codeEl.textContent.substring(0, 30).replace(/\n/g, ' ');
-                const precedingInfo = precedingElement
-                    ? `${precedingElement.tagName} (索引 ${maxIndex})`
-                    : '无（前面没有元素）';
-                console.log(`  代码块 ${codeIdx + 1}: ${codeType}, 索引=${codeIndex}, 前面元素=${precedingInfo}, 预览="${codePreview}..."`);
-
-                // 将代码块添加到已分配索引的元素列表中（按 DOM 顺序插入）
-                // 这样后续的代码块可以正确找到前面的代码块
-                let insertIndex = -1;
-                for (let i = 0; i < allIndexedElements.length; i++) {
-                    const item = allIndexedElements[i];
-                    const pos = item.element.compareDocumentPosition(codeEl);
-                    if (pos & Node.DOCUMENT_POSITION_FOLLOWING) {
-                        insertIndex = i;
-                        break;
-                    }
-                }
-                if (insertIndex >= 0) {
-                    allIndexedElements.splice(insertIndex, 0, { element: codeEl, index: codeIndex });
-                } else {
-                    allIndexedElements.push({ element: codeEl, index: codeIndex });
-                }
-            });
-        }
-
-        // 检查是否有代码块或 mermaid 块
-        const hasCodeBlocks = tempDiv.querySelectorAll('pre.code, .mermaid').length > 0;
-
-        // 获取所有带索引的元素（包括渐进式元素和代码块）
-        const allIndexedElementsList = Array.from(tempDiv.querySelectorAll('[data-progressive-index]'));
-
-        // 如果没有可渐进显示的元素（包括代码块），返回原始幻灯片
-        if (allIndexedElementsList.length === 0) {
-            return [html];
-        }
-
-        // 重新整理索引，确保索引是连续的（0, 1, 2, 3...）
-        // 按照 DOM 顺序排序所有元素
-        console.log(`\n重新整理索引前，元素顺序：`);
-        allIndexedElementsList.forEach((el, idx) => {
-            const oldIndex = el.getAttribute('data-progressive-index');
-            let desc = '';
-            if (el.tagName === 'PRE' && el.classList.contains('code')) {
-                desc = `代码块: ${el.querySelector('code')?.textContent.substring(0, 30)}`;
-            } else if (el.classList.contains('mermaid')) {
-                desc = `Mermaid: ${el.textContent.substring(0, 30)}`;
-            } else {
-                desc = `${el.tagName}: ${el.textContent.substring(0, 30)}`;
-            }
-            console.log(`  [${idx}] 旧索引=${oldIndex}: ${desc}`);
+        root.querySelectorAll('[data-blocked-image-src]').forEach(placeholder => {
+            const address = placeholder.dataset.blockedImageSrc;
+            if (!approvedImageAddresses.has(address)) return;
+            const img = document.createElement('img');
+            img.alt = placeholder.dataset.imageAlt;
+            if (placeholder.hasAttribute('title')) img.title = placeholder.title;
+            img.referrerPolicy = 'no-referrer';
+            placeholder.replaceWith(img);
+            img.src = address;
         });
+    }
 
-        // 按照 DOM 顺序排序：使用 TreeWalker 来确保正确的顺序
-        const sortedElements = [];
-        const sortWalker = document.createTreeWalker(
-            tempDiv,
-            NodeFilter.SHOW_ELEMENT,
-            null
-        );
-        let sortNode;
-        while (sortNode = sortWalker.nextNode()) {
-            if (sortNode.hasAttribute('data-progressive-index')) {
-                sortedElements.push(sortNode);
-            }
-        }
-
-        // 使用排序后的元素列表替换原列表
-        allIndexedElementsList.length = 0;
-        allIndexedElementsList.push(...sortedElements);
-
-        // 重新分配连续的索引
-        allIndexedElementsList.forEach((el, idx) => {
-            el.setAttribute('data-progressive-index', idx.toString());
-        });
-
-        console.log(`\n重新整理索引后，元素顺序（按 DOM 顺序）：`);
-        allIndexedElementsList.forEach((el, idx) => {
-            let desc = '';
-            if (el.tagName === 'PRE' && el.classList.contains('code')) {
-                desc = `代码块: ${el.querySelector('code')?.textContent.substring(0, 30)}`;
-            } else if (el.classList.contains('mermaid')) {
-                desc = `Mermaid: ${el.textContent.substring(0, 30)}`;
-            } else {
-                desc = `${el.tagName}: ${el.textContent.substring(0, 30)}`;
-            }
-            console.log(`  [${idx}] 新索引=${idx}: ${desc}`);
-        });
-
-        // 生成渐进式幻灯片
-        const progressiveSlides = [];
-        // 最大索引就是元素数量 - 1
-        const maxIndex = allIndexedElementsList.length - 1;
-
-        for (let i = 0; i <= maxIndex; i++) {
-            const slideDiv = tempDiv.cloneNode(true);
-
-            // 找出当前页新增的元素（索引为 i 的元素）
-            const newElements = Array.from(tempDiv.querySelectorAll('[data-progressive-index]'))
-                .filter(el => parseInt(el.getAttribute('data-progressive-index')) === i);
-
-            // 检查是否有实际内容（由于已经过滤了空元素，这里应该总是有内容）
-            const hasRealContent = newElements.some(hasProgressiveContent);
-
-            // 如果没有实际内容，跳过这一页
-            if (!hasRealContent) {
-                console.log(`=== 第 ${i + 1} 页：无实际内容，跳过 ===`);
-                continue;
-            }
-
-            // 调试输出：显示当前页新增的内容
-            console.log(`=== 第 ${i + 1} 页新增内容 ===`);
-            newElements.forEach((el, idx) => {
-                let desc = '';
-                if (el.tagName === 'H1' || el.tagName === 'H2' || el.tagName === 'H3' ||
-                    el.tagName === 'H4' || el.tagName === 'H5' || el.tagName === 'H6') {
-                    desc = `标题: ${el.textContent.substring(0, 50)}`;
-                } else if (el.tagName === 'P') {
-                    desc = `段落: ${el.textContent.substring(0, 50)}`;
-                } else if (el.tagName === 'LI') {
-                    desc = `列表项: ${el.textContent.substring(0, 50)}`;
-                } else if (el.tagName === 'TR') {
-                    desc = `表格行: ${Array.from(el.querySelectorAll('td')).map(td => td.textContent).join(' | ')}`;
-                } else if (el.tagName === 'BLOCKQUOTE') {
-                    desc = `引用块: ${el.textContent.substring(0, 50)}`;
-                } else if (el.classList.contains('admonition')) {
-                    desc = `提示块: ${el.textContent.substring(0, 50)}`;
-                } else if (el.tagName === 'PRE' && el.classList.contains('code')) {
-                    const codeText = el.querySelector('code')?.textContent || '';
-                    desc = `代码块: ${codeText.substring(0, 50)}... (${codeText.length} 字符)`;
-                } else if (el.classList.contains('mermaid')) {
-                    desc = `Mermaid 图表: ${el.textContent.substring(0, 50)}`;
-                } else if (el.classList.contains('katex-display-wrapper')) {
-                    desc = `LaTeX 公式块`;
-                } else {
-                    desc = `${el.tagName}: ${el.textContent.substring(0, 50)}`;
-                }
-                console.log(`  [${idx + 1}] ${desc}`);
+    function updateImagePrivacy() {
+        const addresses = new Set();
+        const seen = new Set();
+        for (const { base } of slides) {
+            if (seen.has(base)) continue;
+            seen.add(base);
+            base.template.querySelectorAll('[data-blocked-image-src]').forEach(node => {
+                addresses.add(node.dataset.blockedImageSrc);
             });
-
-            // 移除所有带索引的元素
-            const allProgressive = slideDiv.querySelectorAll('[data-progressive-index]');
-            allProgressive.forEach(el => {
-                const index = parseInt(el.getAttribute('data-progressive-index'));
-                // 只保留索引 <= i 的元素
-                if (index > i) {
-                    el.remove();
-                } else {
-                    // 移除 data 属性，保持 HTML 干净
-                    el.removeAttribute('data-progressive-index');
-                }
-            });
-
-            progressiveSlides.push(slideDiv.innerHTML);
         }
-
-        console.log(`\n总共生成了 ${progressiveSlides.length} 页渐进式幻灯片\n`);
-
-        // Every authored section needs a page, even if all indexed blocks are
-        // empty. The final step must also retain content skipped as an empty step.
-        if (!progressiveSlides.length) return [html];
-        progressiveSlides[progressiveSlides.length - 1] = html;
-        return progressiveSlides;
+        documentImageAddresses = addresses;
+        for (const address of approvedImageAddresses) {
+            if (!addresses.has(address)) approvedImageAddresses.delete(address);
+        }
+        const blocked = addresses.size - approvedImageAddresses.size;
+        const view = JSON.stringify([[...addresses], [...approvedImageAddresses]]);
+        if (view === imagePrivacyView) return;
+        imagePrivacyView = view;
+        dom.imagePrivacyStatus.hidden = addresses.size === 0;
+        dom.loadImages.hidden = blocked === 0;
+        dom.blockImages.hidden = approvedImageAddresses.size === 0;
+        dom.imagePrivacyMessage.textContent = blocked
+            ? `${blocked} blocked image address${blocked === 1 ? '' : 'es'}. Loading images may contact external or local network hosts. Only load images from a document you trust.`
+            : `${approvedImageAddresses.size} approved image address${approvedImageAddresses.size === 1 ? '' : 'es'}. New addresses still require approval.`;
+        const list = document.createDocumentFragment();
+        for (const address of addresses) {
+            const item = document.createElement('li');
+            item.textContent = address;
+            list.appendChild(item);
+        }
+        dom.imageAddresses.replaceChildren(list);
     }
 
     function compileAndRender(forceFirst = false) {
         const text = dom.markdown.value ?? '';
-        const sections = splitSlideSections(text);
-        const parts = sections.map(section => section.markdown);
-        // Preserve leading indentation: trimming a slide before Markdown-it
-        // runs turns first-line four-space code blocks into plain paragraphs.
-        const baseSlides = parts.map(s => mdToHtml(s));
-
-        // Use the same fence-aware boundaries for cursor-to-slide mapping.
-        slideLineRanges = sections.map((section, slideIndex) => ({
-            start: section.start,
-            end: section.end,
-            slideIndex
-        }));
-
-        const lines = text.replace(/\r/g, '').split('\n');
-        // 调试输出：显示每个幻灯片的行范围
-        console.log('\n========== 幻灯片行范围 ==========');
-        slideLineRanges.forEach((range, idx) => {
-            const previewStart = lines[range.start]?.substring(0, 30) || '';
-            const previewEnd = lines[range.end]?.substring(0, 30) || '';
-            console.log(`幻灯片 ${idx}: 行 ${range.start} - ${range.end} (共 ${range.end - range.start + 1} 行)`);
-            console.log(`  起始: "${previewStart}..."`);
-            console.log(`  结束: "${previewEnd}..."`);
-        });
-
-        // 为每个幻灯片生成渐进式版本
+        // Reuse unchanged section templates across edits and
+        // export. Only retain the current document so the cache stays bounded.
+        const previous = compileAndRender.cache || new Map();
+        const next = new Map();
+        const mode = dom.paginationMode ? dom.paginationMode.value : 'auto';
+        const sections = compileAndRender.source === text
+            ? compileAndRender.sections
+            : splitSlideSections(text);
+        compileAndRender.source = text;
+        compileAndRender.sections = sections;
         slides = [];
-        let cumulativeSlideIndex = 0;
-        baseSlides.forEach((baseSlide, baseIndex) => {
-            const progressiveSlides = generateProgressiveSlides(baseSlide);
-            slides.push(...progressiveSlides);
-            // 更新行范围，记录该基础幻灯片对应的渐进式幻灯片索引范围
-            if (slideLineRanges[baseIndex]) {
-                slideLineRanges[baseIndex].progressiveStartIndex = cumulativeSlideIndex;
-                slideLineRanges[baseIndex].progressiveCount = progressiveSlides.length;
-            }
-            cumulativeSlideIndex += progressiveSlides.length;
+        slideLineRanges = sections.map((section, slideIndex) => {
+            const key = mode + '\0' + section.markdown;
+            let pages = next.get(key) || previous.get(key);
+            if (!pages) pages = generateProgressiveSlides(mdToHtml(section.markdown));
+            next.set(key, pages);
+            const progressiveStartIndex = slides.length;
+            // Avoid spreading a user-sized array into a function call.
+            for (const page of pages) slides.push(page);
+            return {
+                start: section.start,
+                end: section.end,
+                slideIndex,
+                progressiveStartIndex,
+                progressiveCount: pages.length,
+            };
         });
-
+        compileAndRender.cache = next;
+        updateImagePrivacy();
         if (forceFirst) index = 0;
         if (index >= slides.length) index = Math.max(0, slides.length - 1);
         gotoSlide(index);
     }
-    // 新增 renderKaTeX 函数
-    // 修改 renderKaTeX 函数，处理块引用中的数学公式
+    // Markdown's math tokens own formula boundaries. Never re-scan normal
+    // text: escapes and entities may legitimately produce literal dollars.
+    function renderMathTokens(root, { strict = false } = {}) {
+        const nodes = root.querySelectorAll('.katex-display-wrapper, .math-inline, .math-display');
+        let firstError = null;
+        nodes.forEach(node => {
+            const source = node.dataset.mathSource ?? node.textContent;
+            node.dataset.mathSource = source;
+            const display = source.startsWith('$$') || source.startsWith('\\[');
+            const delimiterLength = source.startsWith('$') && !display ? 1 : 2;
+            try {
+                if (typeof katex === 'undefined' || typeof katex.render !== 'function')
+                    throw new Error('KaTeX is unavailable. Reload the page to load the formula renderer.');
+                // A previous preview/export pass may already have rendered
+                // this node. Keep its original TeX for retries and clones.
+                if (node.dataset.mathRendered !== 'true') {
+                    katex.render(source.slice(delimiterLength, -delimiterLength), node, {
+                        displayMode: display,
+                        throwOnError: true,
+                        trust: false,
+                        maxExpand: 1000,
+                        maxSize: 100
+                    });
+                    node.dataset.mathRendered = 'true';
+                }
+                node.classList.remove('math-error');
+                node.removeAttribute('title');
+                node.removeAttribute('role');
+                node.removeAttribute('aria-label');
+            } catch (error) {
+                node.dataset.mathRendered = 'false';
+                node.classList.add('math-error');
+                node.textContent = source;
+                node.title = 'Formula could not be rendered: ' + error.message;
+                node.setAttribute('role', 'status');
+                node.setAttribute('aria-label', node.title);
+                firstError ||= new Error('Formula could not be rendered. ' + error.message);
+            }
+        });
+        if (strict && firstError) throw firstError;
+    }
+
     function renderKaTeX(root = dom.currentSlide, { strict = false } = {}) {
     // Wait for the scheduled DOM mutations, not a fixed number of milliseconds.
     return new Promise((resolve, reject) => {
         requestAnimationFrame(() => {
             try {
-                if (typeof renderMathInElement !== 'undefined') {
-                    renderMathInElement(root, {
-                        delimiters: [
-                            { left: '$$', right: '$$', display: true },
-                            { left: '$', right: '$', display: false },
-                            { left: '\\(', right: '\\)', display: false },
-                            { left: '\\[', right: '\\]', display: true }
-                        ],
-                        throwOnError: false,
-                        errorColor: '#ff5252'
-                    });
-                }
+                renderMathTokens(root, { strict });
                 if (typeof hljs !== 'undefined') {
                     root.querySelectorAll('pre.code code').forEach(block => {
                         if (!block.classList.contains('hljs')) hljs.highlightElement(block);
@@ -1140,7 +1370,7 @@ update on 2026 May 4th: 现在支持了 window.print() 的导出方案，体积�
                     } else resolve();
                 };
                 const timeout = setTimeout(() => finish(new Error('Mermaid library load timed out')), 10000);
-                script.src = 'https://cdnjs.cloudflare.com/ajax/libs/mermaid/9.4.3/mermaid.min.js';
+                script.src = 'assets/js/vendor/mermaid/mermaid.min.js';
                 script.onload = () => finish(hasApi() ? null : new Error('Mermaid library API is unavailable'));
                 script.onerror = () => finish(new Error('Mermaid library failed to load'));
                 document.head.appendChild(script);
@@ -1190,21 +1420,38 @@ update on 2026 May 4th: 现在支持了 window.print() 的导出方案，体积�
         throw error;
     }
     const theme = document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'default';
-    mermaid.initialize({ startOnLoad: false, theme, securityLevel: 'strict' });
+    const config = {
+        startOnLoad: false, theme, securityLevel: 'strict',
+        suppressErrorRendering: true, htmlLabels: false,
+        flowchart: { htmlLabels: false },
+        fontFamily: 'Arial, sans-serif', maxTextSize: 50000, maxEdges: 500,
+        // Diagram frontmatter/directives must not relax the host's security
+        // settings or inject styles/fonts while Mermaid measures its SVG.
+        secure: ['secure', 'securityLevel', 'startOnLoad', 'suppressErrorRendering',
+            'maxTextSize', 'maxEdges', 'htmlLabels', 'flowchart', 'themeCSS',
+            'themeVariables', 'fontFamily', 'fontSize']
+    };
+    mermaid.initialize(config);
     await Promise.all(blocks.map((el, blockIndex) => new Promise((resolve, reject) => {
         const code = (el.textContent || '').trim();
         const id = `mmd-export-${++mermaidRenderSequence}`;
         const container = document.createElement('div');
         container.className = 'mermaid-render';
+        // Keep SVG painting (including fixed/absolute descendants) inside
+        // the diagram's own box in previews and cloned PDF pages.
+        container.style.contain = 'paint';
+        container.style.position = 'relative';
         el.replaceWith(container);
         renderNodes[blockIndex] = container;
         let done = false;
         const finish = svg => {
             if (done) return;
-            done = true;
-            clearTimeout(timeout);
-            container.innerHTML = svg;
-            resolve();
+            try {
+                container.replaceChildren(sanitizeMermaidSvg(svg, id));
+                done = true;
+                clearTimeout(timeout);
+                resolve();
+            } catch (error) { fallback(error); }
         };
         const fallback = error => {
             if (done) return;
@@ -1217,14 +1464,161 @@ update on 2026 May 4th: 现在支持了 window.print() 的导出方案，体积�
         // A broken Mermaid callback must not stall PDF export indefinitely.
         const timeout = setTimeout(() => fallback(new Error('Mermaid render timed out')), 10000);
         try {
-            const result = mermaid.render(id, code, finish);
+            // The shipped version uses the Promise API. Keep the callback
+            // adapter for controlled test doubles and older embedded clients.
+            const result = mermaid.md2slidesIsolatedRuntime ? renderMermaidIsolated(id, code, config) :
+                mermaid.md2slidesPromiseApi ? mermaid.render(id, code) : mermaid.render(id, code, finish);
             if (typeof result === 'string') finish(result);
-            else if (result && typeof result.catch === 'function') result.catch(fallback);
+            else if (result && typeof result.then === 'function') result.then(value => {
+                if (value?.svg) finish(value.svg);
+            }, fallback);
         } catch (error) {
             fallback(error);
         }
     })));
 }
+
+    function secureRenderToken() {
+        // getRandomValues is available on ordinary HTTP as well. UUID helpers
+        // require a secure context; CSP nonces must still use secure randomness.
+        if (typeof window.crypto?.getRandomValues !== 'function') {
+            throw new Error('Secure random generation is unavailable. Use a browser with crypto.getRandomValues to render diagrams.');
+        }
+        const bytes = new Uint8Array(32);
+        window.crypto.getRandomValues(bytes);
+        return Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('');
+    }
+
+    function renderMermaidIsolated(id, code, config) {
+        return new Promise((resolve, reject) => {
+            const frame = document.createElement('iframe');
+            frame.setAttribute('sandbox', 'allow-scripts');
+            frame.setAttribute('aria-hidden', 'true');
+            frame.style.cssText = 'position:fixed;left:-99999px;top:0;width:1280px;height:720px;border:0;pointer-events:none';
+            const token = secureRenderToken();
+            const nonce = token;
+            let settled = false;
+            const finish = (error, value) => {
+                if (settled) return;
+                settled = true;
+                clearTimeout(timeout);
+                window.removeEventListener('message', receive);
+                frame.onload = null;
+                frame.remove();
+                if (error) reject(error); else resolve(value);
+            };
+            const receive = event => {
+                if (event.source !== frame.contentWindow || event.data?.token !== token) return;
+                if (event.data.error) finish(new Error(event.data.error));
+                else if (typeof event.data.svg === 'string') finish(null, { svg: event.data.svg });
+            };
+            const timeout = setTimeout(() => finish(new Error('Isolated Mermaid render timed out')), 9000);
+            window.addEventListener('message', receive);
+            // Opaque origin + CSP protects the host while Mermaid temporarily
+            // attaches CSS/SVG for measurement, before final SVG sanitization.
+            // Diagram input is messaged as data, never interpolated into HTML.
+            const source = new URL('assets/js/vendor/mermaid/mermaid.min.js', document.baseURI).href;
+            const policy = "default-src 'none'; script-src 'nonce-" + nonce + "' " + source +
+                "; style-src 'unsafe-inline'; img-src 'none'; connect-src 'none'; font-src 'none'; base-uri 'none'; form-action 'none'";
+            frame.srcdoc = '<!doctype html><html><head><meta http-equiv="Content-Security-Policy" content="' +
+                escapeHtmlAttr(policy) + '"></head><body><script src="' + escapeHtmlAttr(source) + '"><\/script><script nonce="' + nonce + '">' +
+                `window.addEventListener('message', async event => {
+                    if (event.source !== parent) return;
+                    const {token, id, code, config} = event.data;
+                    try {
+                        if (!globalThis.mermaid) throw new Error('Mermaid library unavailable in isolated renderer');
+                        mermaid.initialize(config);
+                        const result = await mermaid.render(id, code);
+                        parent.postMessage({token, svg: result.svg}, '*');
+                    } catch (error) { parent.postMessage({token, error: error.message}, '*'); }
+                });` + '<\/script></body></html>';
+            frame.onload = () => frame.contentWindow.postMessage({ token, id, code, config }, '*');
+            document.body.appendChild(frame);
+        });
+    }
+
+    function sanitizeMermaidSvg(markup, id) {
+        const parsed = new DOMParser().parseFromString(markup, 'image/svg+xml');
+        const svg = parsed.documentElement;
+        if (svg.localName !== 'svg' || svg.namespaceURI !== 'http://www.w3.org/2000/svg' || parsed.querySelector('parsererror'))
+            throw new Error('Mermaid returned invalid SVG');
+        svg.id = id;
+        const scope = '#' + CSS.escape(id);
+        const decodeCss = value => value.replace(/\\([0-9a-f]{1,6})\s?|\\([^\r\n])/gi,
+            (_, hex, char) => hex ? String.fromCodePoint(Math.min(parseInt(hex, 16), 0x10ffff)) : char);
+        const safeCssValue = value => {
+            const decoded = decodeCss(value).replace(/\/\*[\s\S]*?\*\//g, '');
+            // CSS variables and escaped url() names must follow the same rule:
+            // only an SVG-local paint/marker reference may load a resource.
+            return !/(?:url|image-set|src|attr)\s*\(/i.test(decoded) ||
+                /^url\(\s*(["']?)#[\w.:-]+\1\s*\)$/i.test(decoded.trim());
+        };
+        const cleanDeclarations = style => {
+            for (const property of Array.from(style)) {
+                if (/^(?:position|z-index|inset(?:-.+)?|top|right|bottom|left)$/.test(property) ||
+                    !safeCssValue(style.getPropertyValue(property))) style.removeProperty(property);
+            }
+        };
+        const blocked = new Set(['script', 'foreignobject', 'iframe', 'object', 'embed', 'link',
+            'image', 'animate', 'animatemotion', 'animatetransform', 'set']);
+        for (const element of [svg, ...svg.querySelectorAll('*')]) {
+            if (element.namespaceURI !== 'http://www.w3.org/2000/svg' || blocked.has(element.localName.toLowerCase())) {
+                element.remove(); continue;
+            }
+            for (const attribute of Array.from(element.attributes)) {
+                const name = attribute.localName.toLowerCase();
+                if (name.startsWith('on') || name === 'src' ||
+                    (name === 'href' && !attribute.value.startsWith('#')) ||
+                    (name !== 'style' && !safeCssValue(attribute.value)))
+                    element.removeAttributeNode(attribute);
+            }
+            if (element.hasAttribute('style')) cleanDeclarations(element.style);
+        }
+        for (const element of svg.querySelectorAll('style')) {
+            // Parse CSS in a detached stylesheet; never attach unscoped input.
+            // :is() keeps selector lists/complex pseudos intact, while :where()
+            // constrains every selected subject to this SVG, including root.
+            const sheet = new CSSStyleSheet();
+            sheet.replaceSync(element.textContent);
+            const animations = new Map();
+            const collectAnimations = rules => {
+                for (const rule of rules) {
+                    if (rule.type === CSSRule.KEYFRAMES_RULE) {
+                        animations.set(rule.name, id + '-' + rule.name);
+                        rule.name = animations.get(rule.name);
+                    } else if (rule.cssRules) collectAnimations(rule.cssRules);
+                }
+            };
+            collectAnimations(sheet.cssRules);
+            const cleanRules = rules => Array.from(rules).map(rule => {
+                if (rule.type === CSSRule.STYLE_RULE) {
+                    const scoped = ':is(' + rule.selectorText + '):where(' + scope + ', ' + scope + ' *)';
+                    const check = new CSSStyleSheet();
+                    check.replaceSync(scoped + '{}');
+                    if (check.cssRules.length !== 1 || check.cssRules[0].type !== CSSRule.STYLE_RULE) return '';
+                    const expected = check.cssRules[0].selectorText;
+                    rule.selectorText = expected;
+                    // Invalid namespace/pseudo-element combinations may make
+                    // the CSSOM setter silently keep the original selector.
+                    if (rule.selectorText !== expected) return '';
+                    cleanDeclarations(rule.style);
+                    const names = rule.style.animationName;
+                    if (names) rule.style.animationName = names.split(',').map(name =>
+                        animations.get(name.trim()) || name.trim()).join(', ');
+                    return rule.cssText;
+                }
+                if (rule.type === CSSRule.KEYFRAMES_RULE) {
+                    Array.from(rule.cssRules).forEach(frame => cleanDeclarations(frame.style));
+                    return rule.cssText;
+                }
+                if (rule.type === CSSRule.MEDIA_RULE || rule.type === CSSRule.SUPPORTS_RULE)
+                    return rule.cssText.slice(0, rule.cssText.indexOf('{') + 1) + cleanRules(rule.cssRules) + '}';
+                return ''; // Never accept @import, @font-face or document-wide rules.
+            }).join('\n');
+            element.textContent = cleanRules(sheet.cssRules);
+        }
+        return document.importNode(svg, true);
+    }
 
     // 将 > [!TYPE] ... 转换为提示块占位符
     function escapeHtml(s) {
@@ -1256,6 +1650,56 @@ update on 2026 May 4th: 现在支持了 window.print() 的导出方案，体积�
     function unescapeMdLink(s) {
         return s.replace(/\((?=.*\))/g, '%28').replace(/\)/g, '%29');
     }
+
+    async function snapshotRasterImages(root, snapshots, timeoutMs = 12000) {
+        const controller = new AbortController();
+        const { signal } = controller;
+        const images = Array.from(root.querySelectorAll('img')).map(async img => {
+            const source = img.currentSrc || img.src;
+            if (!snapshots.has(source)) {
+                snapshots.set(source, (async () => {
+                    try {
+                        // Fetch every URL in CORS mode, including same-origin
+                        // URLs that may redirect to another origin. Loading in
+                        // an ordinary <img> only proves that it can be displayed.
+                        const response = await fetch(source, {
+                            mode: 'cors', credentials: 'same-origin', referrerPolicy: 'no-referrer', signal
+                        });
+                        if (!response.ok) throw new Error('HTTP ' + response.status);
+                        const blob = await response.blob();
+                        return await new Promise((resolve, reject) => {
+                            const reader = new FileReader();
+                            reader.onload = () => resolve(reader.result);
+                            reader.onerror = () => reject(reader.error || new Error('Image data could not be read'));
+                            reader.onabort = () => reject(new Error('Image read was aborted'));
+                            signal.addEventListener('abort', () => reader.abort(), { once: true });
+                            reader.readAsDataURL(blob);
+                        });
+                    } catch (error) {
+                        throw new Error(`PDF image could not be read for image export: ${source}. Cross-origin images require CORS permission; use Print PDF or a local image. (${error.message})`);
+                    }
+                })());
+            }
+            // A data URL freezes the bytes checked above. html2canvas must not
+            // make a second remote request which could fail or return new data.
+            const snapshot = await snapshots.get(source);
+            img.removeAttribute('srcset');
+            img.removeAttribute('sizes');
+            img.removeAttribute('crossorigin');
+            img.src = snapshot;
+        });
+        let timeoutId;
+        const timeout = new Promise((_, reject) => {
+            timeoutId = setTimeout(() => reject(new Error('PDF export timed out waiting for readable image data')), timeoutMs);
+        });
+        try {
+            await Promise.race([Promise.all(images), timeout]);
+        } finally {
+            clearTimeout(timeoutId);
+            controller.abort();
+        }
+    }
+
     // Reject on a failed or still-pending resource rather than exporting a partial PDF.
     function waitForExportAssets(root, timeoutMs = 12000) {
         const controller = new AbortController();
@@ -1285,7 +1729,21 @@ update on 2026 May 4th: 现在支持了 window.print() 的导出方案，体积�
                 }
             });
         });
-        const fonts = document.fonts ? document.fonts.ready : Promise.resolve();
+        // Without KaTeX CSS, hidden MathML appears beside the formula; failed
+        // webfonts also settle document.fonts.ready without rejecting. Check
+        // real KaTeX markup, leaving text-only slides independent of its assets.
+        // Reading computed style triggers font selection before fonts.ready.
+        const renderedMath = root.querySelector('.katex .katex-html')?.closest('.katex');
+        const mathStylesReady = !renderedMath || /\bKaTeX_Main\b/.test(getComputedStyle(renderedMath).fontFamily);
+        const fonts = (document.fonts ? document.fonts.ready : Promise.resolve()).then(() => {
+            if (!renderedMath) return;
+            if (!mathStylesReady)
+                throw new Error('PDF export requires the KaTeX stylesheet. Reload the page to load formula styles.');
+            const failedFonts = document.fonts ? Array.from(document.fonts).filter(face =>
+                /^["']?KaTeX_/.test(face.family) && face.status === 'error') : [];
+            if (failedFonts.length)
+                throw new Error('PDF export could not load KaTeX fonts. Reload the page before exporting formulas.');
+        });
         let timeoutId;
         const timeout = new Promise((_, reject) => {
             timeoutId = setTimeout(
@@ -1477,6 +1935,9 @@ update on 2026 May 4th: 现在支持了 window.print() 的导出方案，体积�
         let printContainer = null;
         try {
             compileAndRender();
+            if ([...documentImageAddresses].some(address => !approvedImageAddresses.has(address))) {
+                throw new Error('Load or remove blocked images before exporting. Loading images may contact external or local network hosts.');
+            }
             const realStage = document.getElementById("stage");
             const originalHTML = realStage.querySelector("#currentSlide").innerHTML;
 
@@ -1501,13 +1962,15 @@ update on 2026 May 4th: 现在支持了 window.print() 的导出方案，体积�
                     unit: 'px',
                     format: [PDF_W, PDF_H]
                 });
+                const imageSnapshots = new Map();
 
                 for (let i = 0; i < slides.length; i++) {
-                    realStage.querySelector("#currentSlide").innerHTML = slides[i];
+                    mountSlide(dom.currentSlide, slides[i]);
                     await renderKaTeX(dom.currentSlide, { strict: true });
                     await waitForExportAssets(realStage.querySelector('#currentSlide'));
 
                     const cloneStage = realStage.cloneNode(true);
+                    await snapshotRasterImages(cloneStage, imageSnapshots);
 
                     if (watermarkText) {
                         const wm = document.createElement("div");
@@ -1553,15 +2016,17 @@ update on 2026 May 4th: 现在支持了 window.print() 的导出方案，体积�
                     const anchors = cloneStage.querySelectorAll('a[href]');
                     anchors.forEach(a => {
                         try {
-                            const href = a.getAttribute('href');
-                            if (!href || /^\s*(javascript:|#)/i.test(href)) return;
+                            const authoredHref = a.getAttribute('href');
+                            if (!authoredHref || /^\s*#/.test(authoredHref)) return;
+                            const target = new URL(authoredHref, a.baseURI);
+                            if (!['http:', 'https:', 'mailto:'].includes(target.protocol)) return;
                             const img = a.querySelector('img');
                             let rect = img ? img.getBoundingClientRect() : a.getBoundingClientRect();
                             const pdfX = ((rect.left - containerRect.left) / containerRect.width) * PDF_W;
                             const pdfY = ((rect.top - containerRect.top) / containerRect.height) * PDF_H;
                             const pdfW = (rect.width / containerRect.width) * PDF_W;
                             const pdfH = (rect.height / containerRect.height) * PDF_H;
-                            pdf.link(pdfX, pdfY, pdfW, pdfH, { url: href });
+                            pdf.link(pdfX, pdfY, pdfW, pdfH, { url: target.href });
                         } catch (e) {
                             console.warn('add link failed', e);
                         }
@@ -1581,7 +2046,7 @@ update on 2026 May 4th: 现在支持了 window.print() 的导出方案，体积�
                 document.body.appendChild(printContainer);
 
                 for (let i = 0; i < slides.length; i++) {
-                    realStage.querySelector("#currentSlide").innerHTML = slides[i];
+                    mountSlide(dom.currentSlide, slides[i]);
                     await renderKaTeX(dom.currentSlide, { strict: true });
                     await waitForExportAssets(realStage.querySelector('#currentSlide'));
 

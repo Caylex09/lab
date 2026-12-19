@@ -1,8 +1,9 @@
+const { isStubbedDependency } = require('./dependency-route.cjs');
 const { test, expect } = require('@playwright/test');
 
 test.beforeEach(async ({ page }) => {
   await page.route('**/*', route =>
-    new URL(route.request().url()).hostname === '127.0.0.1' ?
+    !isStubbedDependency(route.request().url()) ?
       route.continue() : route.fulfill({ status: 200, body: '' }));
   await page.goto('/');
 });

@@ -1,3 +1,4 @@
+const { isStubbedDependency } = require('./dependency-route.cjs');
 const { test, expect } = require('@playwright/test');
 
 test.beforeEach(async ({ page }) => {
@@ -11,7 +12,7 @@ test.beforeEach(async ({ page }) => {
   });
   // Third-party CDNs are intentionally unavailable in regression tests.
   await page.route('**/*', route => {
-    if (new URL(route.request().url()).hostname !== '127.0.0.1') {
+    if (isStubbedDependency(route.request().url())) {
       return route.fulfill({ status: 200, body: '' });
     }
     return route.continue();
@@ -348,7 +349,7 @@ test('image destinations and nested URL parentheses cannot close a preceding dol
   const rows = page.locator('#currentSlide table.md-table tbody tr');
   await expect(rows).toHaveCount(2);
   await expect(rows.first().locator('td')).toHaveCount(3);
-  await expect(rows.first().locator('td').nth(1).locator('img')).toHaveAttribute('alt', 'price');
+  await expect(rows.first().locator('td').nth(1).locator('.blocked-image')).toHaveAttribute('data-image-alt', 'price');
   await expect(rows.nth(1).locator('td')).toHaveCount(3);
   await expect(rows.nth(1).locator('td').last()).toHaveText('after');
 });
@@ -598,7 +599,7 @@ test('rejected image protocols keep escaped alt text without any img element', a
   await expect(slide.locator(':scope > p')).toHaveText([
     'diagram', 'warning', '<img src=x onerror=alert(1)>'
   ]);
-  await expect(slide.locator('img, script')).toHaveCount(0);
+  await expect(slide.locator('img, script, .blocked-image')).toHaveCount(0);
 });
 
 
@@ -614,10 +615,10 @@ test('unsafe image destinations use only safely escaped alt text', async ({ page
   await expect(slide.locator(':scope > p')).toHaveText([
     'important & <b>', 'preview', 'unsafe link'
   ]);
-  await expect(slide.locator('a, img, b, script')).toHaveCount(0);
+  await expect(slide.locator('a, img, b, script, .blocked-image')).toHaveCount(0);
 });
 
-test('render-time safety check still allows ordinary HTTPS links and images', async ({ page }) => {
+test('render-time safety check allows HTTPS links and keeps image addresses inert', async ({ page }) => {
   await page.locator('#markdownInput').fill([
     '[documentation](https://example.com/manual)',
     '',
@@ -627,9 +628,10 @@ test('render-time safety check still allows ordinary HTTPS links and images', as
   // Wait for the editor to replace its initial welcome slide.
   const link = slide.locator('a[href="https://example.com/manual"]');
   await expect(link).toHaveCount(1);
-  const image = slide.locator('img[src="https://example.com/diagram.png"]');
+  const image = slide.locator('.blocked-image[data-blocked-image-src="https://example.com/diagram.png"]');
   await expect(image).toHaveCount(1);
-  await expect(image).toHaveAttribute('alt', 'diagram');
+  await expect(image).toHaveAttribute('data-image-alt', 'diagram');
+  await expect(slide.locator('img')).toHaveCount(0);
 });
 
 
@@ -817,7 +819,7 @@ test('unmatched dollar does not consume following Markdown image or autolink', a
     '$6 <https://example.com/$offers>'
   ].join('\n'));
   const slide = page.locator('#currentSlide');
-  await expect(slide.locator('img')).toHaveAttribute('src', 'https://example.com/$offer.png');
+  await expect(slide.locator('.blocked-image')).toHaveAttribute('data-blocked-image-src', 'https://example.com/$offer.png');
   await expect(slide.locator('a')).toHaveAttribute('href', 'https://example.com/$offers');
   await expect(slide).toContainText('$6');
 });
@@ -864,7 +866,8 @@ test('adjacent dollar formulas keep Markdown links inside the second formula', a
   await expect(slide.locator('a')).toHaveCount(0);
   const html = await page.evaluate(text => window.md2slidesMarkdown.render(text), source);
   expect(html).not.toContain('<a ');
-  expect(html).toContain('$a$$[x](https://example.com)$');
+  expect(html).toContain('$a$');
+  expect(html).toContain('$[x](https://example.com)$');
 });
 
 test('adjacent dollar formulas keep pause controls opaque', async ({ page }) => {
@@ -905,8 +908,8 @@ test('image alt dollar stays inside label while later math is rendered', async (
   const source = '![price $5](https://example.com/item.png) then $x$';
   await page.locator('#markdownInput').fill(source);
   const slide = page.locator('#currentSlide');
-  const img = slide.locator('img[src="https://example.com/item.png"]');
-  await expect(img).toHaveAttribute('alt', 'price $5');
+  const img = slide.locator('.blocked-image[data-blocked-image-src="https://example.com/item.png"]');
+  await expect(img).toHaveAttribute('data-image-alt', 'price $5');
   await expect(slide).toContainText('then $x$');
 });
 
@@ -957,8 +960,8 @@ test('unclosed bracketed TeX in an image label does not swallow later math', asy
   const source = String.raw`![price \[5](https://example.com/price.png) then \[x\]`;
   await page.locator('#markdownInput').fill(source);
   const slide = page.locator('#currentSlide');
-  await expect(slide.locator('img[src="https://example.com/price.png"]'))
-    .toHaveAttribute('alt', 'price 5');
+  await expect(slide.locator('.blocked-image[data-blocked-image-src="https://example.com/price.png"]'))
+    .toHaveAttribute('data-image-alt', 'price 5');
   await expect(slide).toContainText(String.raw`then \[x\]`);
 });
 
@@ -966,8 +969,8 @@ test('unbalanced square bracket inside dollar math does not break an image label
   const source = '![range $[0,1)$](https://example.com/range.png) then $y$';
   await page.locator('#markdownInput').fill(source);
   const slide = page.locator('#currentSlide');
-  await expect(slide.locator('img[src="https://example.com/range.png"]'))
-    .toHaveAttribute('alt', 'range $[0,1)$');
+  await expect(slide.locator('.blocked-image[data-blocked-image-src="https://example.com/range.png"]'))
+    .toHaveAttribute('data-image-alt', 'range $[0,1)$');
   await expect(slide).toContainText('then $y$');
 });
 
@@ -990,8 +993,8 @@ test('half-open TeX with a fake Markdown-link prefix stays math outside labels',
 test('image alt preserves inline TeX and TeX backslash escapes', async ({ page }) => {
   const formula = String.raw`$x\|y$`;
   await page.locator('#markdownInput').fill('![math ' + formula + '](https://example.com/math.png)');
-  await expect(page.locator('#currentSlide img[src="https://example.com/math.png"]'))
-    .toHaveAttribute('alt', 'math ' + formula);
+  await expect(page.locator('#currentSlide .blocked-image[data-blocked-image-src="https://example.com/math.png"]'))
+    .toHaveAttribute('data-image-alt', 'math ' + formula);
 });
 
 test('rejected image URL still safely displays math in alt text', async ({ page }) => {
@@ -1014,8 +1017,8 @@ test('an unmatched TeX interval cannot swallow an image label closer', async ({ 
   const source = '![price $[0,1)](https://example.com/price.png) then $x$';
   await page.locator('#markdownInput').fill(source);
   const slide = page.locator('#currentSlide');
-  await expect(slide.locator('img[src="https://example.com/price.png"]'))
-    .toHaveAttribute('alt', 'price $[0,1)');
+  await expect(slide.locator('.blocked-image[data-blocked-image-src="https://example.com/price.png"]'))
+    .toHaveAttribute('data-image-alt', 'price $[0,1)');
   await expect(slide).toContainText('then $x$');
 });
 
@@ -1053,7 +1056,7 @@ test('reference image labels with unmatched intervals preserve alt', async ({ pa
   const source = '![price $[0,1)][img] then $x$' + '\n\n' + '[img]: https://example.com/p.png';
   await page.locator('#markdownInput').fill(source);
   const slide = page.locator('#currentSlide');
-  await expect(slide.locator('img[src="https://example.com/p.png"]')).toHaveAttribute('alt', 'price $[0,1)');
+  await expect(slide.locator('.blocked-image[data-blocked-image-src="https://example.com/p.png"]')).toHaveAttribute('data-image-alt', 'price $[0,1)');
   await expect(slide).toContainText('then $x$');
 });
 
@@ -1110,8 +1113,8 @@ test('code with inline-link delimiter does not terminate image reference label',
     '[img]: https://example.com/price.png'
   ].join('\n'));
   const slide = page.locator('#currentSlide');
-  await expect(slide.locator('img[src="https://example.com/price.png"]'))
-    .toHaveAttribute('alt', 'price $[0 ](fake) tail');
+  await expect(slide.locator('.blocked-image[data-blocked-image-src="https://example.com/price.png"]'))
+    .toHaveAttribute('data-image-alt', 'price $[0 ](fake) tail');
   await expect(slide).toContainText('then $y$');
 });
 
@@ -1130,8 +1133,8 @@ test('valid half-open TeX remains opaque before later references', async ({ page
 test('inline code is retained in native image alt text', async ({ page }) => {
   const tick = String.fromCharCode(96);
   await page.locator('#markdownInput').fill('![price ' + tick + '](fake)' + tick + '](https://example.com/code.png)');
-  await expect(page.locator('#currentSlide img[src="https://example.com/code.png"]'))
-    .toHaveAttribute('alt', 'price ](fake)');
+  await expect(page.locator('#currentSlide .blocked-image[data-blocked-image-src="https://example.com/code.png"]'))
+    .toHaveAttribute('data-image-alt', 'price ](fake)');
 });
 
 test('rejected image URL preserves inline code as escaped plain text', async ({ page }) => {
@@ -1151,8 +1154,8 @@ test('native autolink text cannot end a reference image label', async ({ page })
     '[img]: https://example.com/price.png'
   ].join('\n'));
   const slide = page.locator('#currentSlide');
-  await expect(slide.locator('img[src="https://example.com/price.png"]'))
-    .toHaveAttribute('alt', 'price $[0 https://example.com/][fake] tail');
+  await expect(slide.locator('.blocked-image[data-blocked-image-src="https://example.com/price.png"]'))
+    .toHaveAttribute('data-image-alt', 'price $[0 https://example.com/][fake] tail');
   await expect(slide).toContainText('then $x$');
 });
 
@@ -1254,9 +1257,9 @@ test('escaped URL pipes are normalized natively outside tables', async ({ page }
     const root = document.createElement('div');
     root.innerHTML = window.md2slidesMarkdown.render(src);
     return { href: root.querySelector('a')?.getAttribute('href'),
-      src: root.querySelector('img')?.getAttribute('src') };
+      src: root.querySelector('.blocked-image')?.getAttribute('data-blocked-image-src') };
   }, source);
-  expect(actual).toEqual({ href: './a%7Cb', src: './img%7Cicon.png' });
+  expect(actual).toEqual({ href: './a%7Cb', src: new URL('./img%7Cicon.png', page.url()).href });
 });
 
 test('escaped URL pipes survive a Markdown table without placeholder leakage', async ({ page }) => {
@@ -1271,11 +1274,11 @@ test('escaped URL pipes survive a Markdown table without placeholder leakage', a
     root.innerHTML = window.md2slidesMarkdown.render(src);
     return { cells: root.querySelectorAll('td').length,
       href: root.querySelector('a')?.getAttribute('href'),
-      src: root.querySelector('img')?.getAttribute('src'),
+      src: root.querySelector('.blocked-image')?.getAttribute('data-blocked-image-src'),
       code: root.querySelector('td code')?.textContent };
   }, source);
   expect(actual).toEqual({ cells: 3, href: './a%7Cb',
-    src: './img%7Cicon.png', code: 'x|y' });
+    src: new URL('./img%7Cicon.png', page.url()).href, code: 'x|y' });
 });
 
 test('root-level fence clears previous ordered-list indentation ownership', async ({ page }) => {
@@ -1326,10 +1329,10 @@ test('code span pipes in image alt text preserve native tables and URL destinati
   const root = await page.evaluate(s => {
     const div = document.createElement('div'); div.innerHTML = window.md2slidesMarkdown.render(s);
     return { count: div.querySelectorAll('tbody td').length,
-      alt: div.querySelector('tbody img')?.getAttribute('alt'),
-      src: div.querySelector('tbody img')?.getAttribute('src') };
+      alt: div.querySelector('tbody .blocked-image')?.getAttribute('data-image-alt'),
+      src: div.querySelector('tbody .blocked-image')?.getAttribute('data-blocked-image-src') };
   }, source);
-  expect(root).toEqual({ count: 2, alt: 'a x|y', src: './a%7Cb.png' });
+  expect(root).toEqual({ count: 2, alt: 'a x|y', src: new URL('./a%7Cb.png', page.url()).href });
 });
 
 test('multiline link destinations remain native and never receive pipe sentinels', async ({ page }) => {
@@ -1374,9 +1377,9 @@ test('nested image URL with backticks and escaped pipe remains native inside a t
     div.innerHTML = window.md2slidesMarkdown.render(src);
     return { cells: [...div.querySelectorAll('tbody td')].map(x => x.textContent),
       href: div.querySelector('tbody a')?.getAttribute('href'),
-      src: div.querySelector('tbody img')?.getAttribute('src') };
+      src: div.querySelector('tbody .blocked-image')?.getAttribute('data-blocked-image-src') };
   }, source);
-  expect(data).toEqual({ cells: ['outer ', 'last'], href: '/outer',
+  expect(data).toEqual({ cells: ['outer Image blocked: alt', 'last'], href: '/outer',
     src: 'https://example.com/a%60x%7Cy%60b.png' });
 });
 
@@ -1392,11 +1395,11 @@ test('nested image alt code pipe is protected without rewriting the destination'
     div.innerHTML = window.md2slidesMarkdown.render(src);
     return { count: div.querySelectorAll('tbody td').length,
       href: div.querySelector('tbody a')?.getAttribute('href'),
-      src: div.querySelector('tbody img')?.getAttribute('src'),
-      alt: div.querySelector('tbody img')?.getAttribute('alt') };
+      src: div.querySelector('tbody .blocked-image')?.getAttribute('data-blocked-image-src'),
+      alt: div.querySelector('tbody .blocked-image')?.getAttribute('data-image-alt') };
   }, source);
   expect(data).toEqual({ count: 2, href: '/outer',
-    src: './a%7Cb.png', alt: 'alt x|y' });
+    src: new URL('./a%7Cb.png', page.url()).href, alt: 'alt x|y' });
 });
 
 test('nested image destination behavior matches unmodified markdown-it', async ({ page }) => {
@@ -1406,8 +1409,9 @@ test('nested image destination behavior matches unmodified markdown-it', async (
     const parser = window.markdownit({ html: false });
     const get = html => {
       const div = document.createElement('div'); div.innerHTML = html;
+      const image = div.querySelector('img, .blocked-image');
       return { href: div.querySelector('a')?.getAttribute('href'),
-        src: div.querySelector('img')?.getAttribute('src') };
+        src: image?.dataset.blockedImageSrc || image?.src };
     };
     return { upstream: get(parser.render(src)), slide: get(window.md2slidesMarkdown.render(src)) };
   }, body);
@@ -1425,13 +1429,13 @@ test('nested Markdown link in image alt preserves code pipe and escaped image UR
     div.innerHTML = window.md2slidesMarkdown.render(table);
     return { count: div.querySelectorAll('tbody td').length,
       last: div.querySelectorAll('tbody td')[1]?.textContent,
-      src: div.querySelector('tbody img')?.getAttribute('src'),
-      expectedSrc: upstream.querySelector('img')?.getAttribute('src'),
-      alt: div.querySelector('tbody img')?.getAttribute('alt') };
+      src: div.querySelector('tbody .blocked-image')?.getAttribute('data-blocked-image-src'),
+      expectedSrc: upstream.querySelector('img')?.src,
+      alt: div.querySelector('tbody .blocked-image')?.getAttribute('data-image-alt') };
   }, { image, table });
   expect(result.count).toBe(2);
   expect(result.last).toBe('yes');
-  expect(result.src).toBe('./a%7Cb.png');
+  expect(result.src).toBe(new URL('./a%7Cb.png', page.url()).href);
   expect(result.src).toBe(result.expectedSrc);
   // The slide renderer intentionally retains inline-code text in image alt;
   // upstream markdown-it's default alt serializer omits code_inline text.
@@ -1448,13 +1452,13 @@ test('reference image label containing a nested reference link keeps table colum
     div.innerHTML = window.md2slidesMarkdown.render(src);
     return { count: div.querySelectorAll('tbody td').length,
       last: div.querySelectorAll('tbody td')[1]?.textContent,
-      alt: div.querySelector('tbody img')?.getAttribute('alt'),
-      src: div.querySelector('tbody img')?.getAttribute('src') };
+      alt: div.querySelector('tbody .blocked-image')?.getAttribute('data-image-alt'),
+      src: div.querySelector('tbody .blocked-image')?.getAttribute('data-blocked-image-src') };
   }, source);
   expect(result.count).toBe(2);
   expect(result.last).toBe('yes');
   expect(result.alt).toContain('x|y');
-  expect(result.src).toBe('./a%7Cb.png');
+  expect(result.src).toBe(new URL('./a%7Cb.png', page.url()).href);
 });
 
 test('outer link labels still reject nested native links and protect code pipes', async ({ page }) => {
@@ -1634,9 +1638,9 @@ test('editor table full reference labels keep code and escaped pipes without shi
     await expect(cells.nth(0).locator('a')).toHaveText(kind + ' link');
     await expect(cells.nth(0).locator('a')).toHaveAttribute('href', './' + kind + '-docs');
     await expect(cells.nth(0).locator('a')).toHaveAttribute('title', kind + ' link title');
-    await expect(cells.nth(1).locator('img')).toHaveAttribute('src', './' + kind + '-image.png');
-    await expect(cells.nth(1).locator('img')).toHaveAttribute('alt', kind + ' image');
-    await expect(cells.nth(1).locator('img')).toHaveAttribute('title', kind + ' image title');
+    await expect(cells.nth(1).locator('.blocked-image')).toHaveAttribute('data-blocked-image-src', new URL('./' + kind + '-image.png', page.url()).href);
+    await expect(cells.nth(1).locator('.blocked-image')).toHaveAttribute('data-image-alt', kind + ' image');
+    await expect(cells.nth(1).locator('.blocked-image')).toHaveAttribute('title', kind + ' image title');
     await expect(cells.nth(2)).toHaveText(kind);
     await expect(cells.nth(3)).toHaveText('final-' + kind);
   }
@@ -1654,15 +1658,15 @@ test('editor table full reference labels keep code and escaped pipes without shi
   const linkedImageCells = rows.nth(0).locator('td');
   await expect(linkedImageCells).toHaveCount(2);
   await expect(linkedImageCells.nth(0).locator('a')).toHaveAttribute('href', '/dest');
-  await expect(linkedImageCells.nth(0).locator('a > img')).toHaveAttribute('src', '/icon.png');
-  await expect(linkedImageCells.nth(0).locator('a > img')).toHaveAttribute('alt', 'icon');
+  await expect(linkedImageCells.nth(0).locator('a > .blocked-image')).toHaveAttribute('data-blocked-image-src', new URL('/icon.png', page.url()).href);
+  await expect(linkedImageCells.nth(0).locator('a > .blocked-image')).toHaveAttribute('data-image-alt', 'icon');
   await expect(linkedImageCells.nth(1)).toHaveText('final-linked-image');
   for (const [index, final] of ['final-image-link-alt', 'final-image-image-alt'].entries()) {
     const cells = rows.nth(index + 1).locator('td');
     await expect(cells).toHaveCount(2);
-    await expect(cells.nth(0).locator('img')).toHaveCount(1);
-    await expect(cells.nth(0).locator('img')).toHaveAttribute('src', '/dest');
-    await expect(cells.nth(0).locator('img')).toHaveAttribute('alt', 'alt nested');
+    await expect(cells.nth(0).locator('.blocked-image')).toHaveCount(1);
+    await expect(cells.nth(0).locator('.blocked-image')).toHaveAttribute('data-blocked-image-src', new URL('/dest', page.url()).href);
+    await expect(cells.nth(0).locator('.blocked-image')).toHaveAttribute('data-image-alt', 'alt nested');
     await expect(cells.nth(0).locator('a')).toHaveCount(0);
     await expect(cells.nth(1)).toHaveText(final);
   }
